@@ -68,7 +68,6 @@
     border-radius: 8px; padding: 10px 14px;
     min-width: 200px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    display: none;
   }
   #county-status h3 { color: #3fb950; font-size: 0.7rem; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
   #county-status table { width: 100%; font-size: 0.65rem; border-collapse: collapse; }
@@ -101,18 +100,6 @@
   .warning-item .w-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.6rem; }
   .warning-item .w-county { color: #8b949e; margin-top: 2px; }
   .warning-item .w-expire { color: #6e7681; font-size: 0.55rem; margin-top: 1px; }
-
-  /* All Clear */
-  #all-clear {
-    position: absolute; bottom: 10px; left: 10px; z-index: 1000;
-    background: #161b22; border: 1px solid #30363d;
-    border-radius: 8px; padding: 10px 14px;
-    text-align: center;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    display: none;
-  }
-  #all-clear h3 { color: #3fb950; font-size: 0.8rem; margin-bottom: 3px; }
-  #all-clear p { color: #8b949e; font-size: 0.6rem; }
 
   /* Loading */
   #loading { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0d1117; display: flex; align-items: center; justify-content: center; z-index: 2000; }
@@ -197,7 +184,7 @@
       <span class="layer-icon">⚠️</span>
       <div>
         <div class="layer-label">Active Warnings</div>
-        <div class="layer-desc">Tornado, severe storm, winter, flood</div>
+        <div class="layer-desc">All US alerts (map-based)</div>
       </div>
     </label>
   </div>
@@ -222,12 +209,6 @@
   <div id="warnings-list"></div>
 </div>
 
-<!-- All Clear -->
-<div id="all-clear">
-  <h3>☀ No Active Warnings</h3>
-  <p>No Ohio-relevant alerts for your counties.</p>
-</div>
-
 <!-- Legend (shown when radar layers active) -->
 <div id="legend">
   <h4 id="legend-title">Legend</h4>
@@ -236,11 +217,11 @@
 
 <script>
 // ─── CONFIG ────────────────────────────────────────────────
-const ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
-const COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
+const OHIO_ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
+const OHIO_COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
 const OHIO_COUNTY_KEYWORDS = ['ottawa','montgomery','warren','butler','hamilton','clermont'];
 
-// Ohio-relevant alert event types — expanded to catch all flood variants
+// Ohio-relevant alert event types
 const OHIO_ALERT_TYPES = [
   'Tornado Warning',
   'Severe Thunderstorm Warning',
@@ -260,7 +241,8 @@ const OHIO_ALERT_TYPES = [
 
 // ─── STATE ─────────────────────────────────────────────────
 let map, radarCompositeLayer, radarVelocityLayer, radarEchoTopsLayer, warningsLayer;
-let activeAlerts = [];
+let allActiveAlerts = [];
+let filteredAlerts = [];
 
 // ─── MAP INIT ──────────────────────────────────────────────
 function initMap() {
@@ -273,20 +255,16 @@ function initMap() {
   }).addTo(map);
 
   // ── Radar Layers (IEM Tile Map Services) ──
-  // Composite: /c/ endpoint works for nexrad-n0q (14-day cache)
   radarCompositeLayer = L.tileLayer(
     'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
-  // Velocity: uses /cache/ endpoint with -900913 projection suffix
   radarVelocityLayer = L.tileLayer(
     'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
-  // Echo Tops: uses /cache/ endpoint with -900913 projection suffix
-  // Official IEM layer name: nexrad-eet-900913 [Strasis Systems tile provider docs]
   radarEchoTopsLayer = L.tileLayer(
     'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
@@ -331,6 +309,7 @@ function initMap() {
   document.getElementById('toggle-warnings').addEventListener('change', function() {
     if (this.checked) {
       map.addLayer(warningsLayer);
+      updateWarningsList(filteredAlerts);
     } else {
       map.removeLayer(warningsLayer);
       document.getElementById('warnings-box').style.display = 'none';
@@ -349,6 +328,13 @@ function initMap() {
     if (!document.getElementById('layer-panel').contains(e.target)) {
       layerList.classList.remove('open');
       panelBtn.textContent = '📡 Layers ▾';
+    }
+  });
+
+  // ── Viewport-based filtering on map move/zoom ──
+  map.on('moveend move zoom end', function() {
+    if (document.getElementById('toggle-warnings').checked) {
+      filterByViewport();
     }
   });
 }
@@ -424,12 +410,121 @@ async function safeFetch(url) {
   return null;
 }
 
-// ─── ALERT FILTERING ───────────────────────────────────────
-function isOhioAlert(alert) {
-  const areaDesc = (alert.properties.areaDesc || '').toLowerCase();
-  return OHIO_COUNTY_KEYWORDS.some(kw => areaDesc.includes(kw));
+// ─── GEOJSON CONVERSION ────────────────────────────────────
+function geojsonToLayer(alert) {
+  const props = alert.properties;
+  const geom = alert.geometry;
+
+  // Build popup content
+  const areaDesc = props.areaDesc || 'Unknown Area';
+  const sev = props.severity || '';
+  const urgency = props.urgency || '';
+  const msg = props.description ? props.description.replace(/<[^>]*>/g, '').substring(0, 200) : '';
+
+  const popupContent = `
+    <div class="popup-type">${props.event || 'Alert'}</div>
+    <strong>${areaDesc}</strong>
+    ${sev ? '<br>Severity: ' + sev : ''}
+    ${urgency ? ' / Urgency: ' + urgency : ''}
+    ${msg ? '<br>' + msg : ''}
+  `;
+
+  const layer = L.geoJSON(geom, {
+    style: function() {
+      // Color by severity
+      const sev = (props.severity || '').toLowerCase();
+      if (sev.includes('warning')) return {color: '#f85149', fillColor: '#f85149', fillOpacity: 0.25, weight: 2};
+      if (sev.includes('watch')) return {color: '#f0883e', fillColor: '#f0883e', fillOpacity: 0.2, weight: 2};
+      if (sev.includes('advisory') || sev.includes('statement')) return {color: '#d29922', fillColor: '#d29922', fillOpacity: 0.2, weight: 2};
+      return {color: '#8b949e', fillColor: '#8b949e', fillOpacity: 0.15, weight: 2};
+    },
+    popupContent: popupContent,
+    pointToLayer: function(geom, latlng) {
+      return L.circleMarker(latlng, {
+        radius: 6, fillColor: '#f85149', color: '#f85149', fillOpacity: 0.5, weight: 1
+      });
+    }
+  });
+
+  return layer;
 }
 
+// ─── FETCH ALL US ALERTS ───────────────────────────────────
+function fetchAllAlerts() {
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  statusDot.className = 'dot';
+  statusText.textContent = 'Fetching alerts...';
+
+  safeFetch('https://api.weather.gov/alerts/active.json')
+    .then(data => {
+      if (!data || !data.features) {
+        console.error('No alert data received');
+        statusDot.className = 'dot error';
+        statusText.textContent = 'Error';
+        document.getElementById('loading').style.display = 'none';
+        return;
+      }
+
+      // Filter to only OHIO-relevant alert types
+      allActiveAlerts = data.features.filter(alert => isRelevantAlert(alert));
+
+      console.log('Total OHIO-relevant alerts nationwide:', allActiveAlerts.length);
+
+      // Update Ohio county status
+      updateOhioCountyStatus();
+
+      // Filter by current viewport
+      filterByViewport();
+
+      document.getElementById('loading').style.display = 'none';
+      statusDot.className = 'dot live';
+      statusText.textContent = 'Live';
+      document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+      document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
+    })
+    .catch(err => {
+      console.error('Fetch error:', err);
+      statusDot.className = 'dot error';
+      statusText.textContent = 'Error';
+      document.getElementById('loading').style.display = 'none';
+    });
+}
+
+// ─── FILTER BY VIEWPORT ────────────────────────────────────
+function filterByViewport() {
+  const bounds = map.getBounds();
+
+  // Filter alerts that intersect the current viewport
+  filteredAlerts = allActiveAlerts.filter(alert => {
+    const geom = alert.geometry;
+    if (!geom) return false;
+
+    // Convert GeoJSON geometry to Leaflet layer to get bounds
+    const layer = L.geoJSON(geom);
+    const alertBounds = layer.getBounds();
+
+    if (!alertBounds.isValid()) return false;
+
+    // Check if alert geometry intersects viewport
+    return bounds.intersects(alertBounds);
+  });
+
+  // Update GeoJSON layer on map
+  warningsLayer.clearLayers();
+  filteredAlerts.forEach(alert => {
+    const layer = geojsonToLayer(alert);
+    layer.eachLayer(l => warningsLayer.addLayer(l));
+  });
+
+  // Update warnings list
+  updateWarningsList(filteredAlerts);
+
+  // Update alert count
+  document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
+}
+
+// ─── ALERT FILTERING ───────────────────────────────────────
 function isRelevantAlert(alert) {
   const event = (alert.properties.event || '');
   return OHIO_ALERT_TYPES.some(type => event.includes(type));
@@ -447,62 +542,10 @@ function getAlertZone(alert) {
   return 'Unknown';
 }
 
-// ─── FETCH ALERTS ──────────────────────────────────────────
-function fetchAlerts() {
-  const statusDot = document.getElementById('status-dot');
-  const statusText = document.getElementById('status-text');
-  statusDot.className = 'dot';
-  statusText.textContent = 'Checking...';
-
-  const promises = ZONES.map(zone =>
-    safeFetch('https://api.weather.gov/alerts/active.json?zone=' + zone)
-      .then(data => {
-        if (!data || !data.features) return [];
-        return data.features.filter(alert => {
-          if (!isOhioAlert(alert)) return false;
-          return isRelevantAlert(alert);
-        });
-      })
-      .catch(err => {
-        console.warn('Zone ' + zone + ' failed:', err.message);
-        return [];
-      })
-  );
-
-  Promise.all(promises).then(results => {
-    activeAlerts = results.flat().filter(Boolean);
-
-    // Update county status
-    updateCountyStatus();
-
-    // Update warnings display
-    updateWarningsDisplay();
-
-    if (activeAlerts.length === 0) {
-      document.getElementById('loading').style.display = 'none';
-      document.getElementById('all-clear').style.display = 'block';
-      document.getElementById('alert-count').textContent = '';
-      statusDot.className = 'dot live';
-      statusText.textContent = 'All Clear';
-      return;
-    }
-
-    document.getElementById('all-clear').style.display = 'none';
-    statusDot.className = 'dot live';
-    statusText.textContent = 'Live';
-    document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
-    document.getElementById('alert-count').textContent = activeAlerts.length + ' Warning' + (activeAlerts.length > 1 ? 's' : '');
-  }).catch(err => {
-    console.error('Fetch error:', err);
-    statusDot.className = 'dot error';
-    statusText.textContent = 'Error';
-    document.getElementById('loading').style.display = 'none';
-  });
-}
-
-// ─── COUNTY STATUS ─────────────────────────────────────────
-function updateCountyStatus() {
-  ZONES.forEach(zone => {
+// ─── OHIO COUNTY STATUS ────────────────────────────────────
+function updateOhioCountyStatus() {
+  // Reset all to Clear
+  OHIO_ZONES.forEach(zone => {
     const el = document.getElementById('status-' + zone);
     if (el) {
       el.textContent = 'Clear';
@@ -510,9 +553,10 @@ function updateCountyStatus() {
     }
   });
 
-  activeAlerts.forEach(alert => {
+  // Check all active alerts for Ohio zones
+  allActiveAlerts.forEach(alert => {
     const zone = getAlertZone(alert);
-    if (COUNTY_NAMES[zone]) {
+    if (OHIO_COUNTY_NAMES[zone]) {
       const el = document.getElementById('status-' + zone);
       if (el) {
         const sev = (alert.properties.severity || '').toLowerCase();
@@ -526,21 +570,25 @@ function updateCountyStatus() {
       }
     }
   });
-
-  document.getElementById('county-status').style.display = 'block';
 }
 
-// ─── WARNINGS DISPLAY ──────────────────────────────────────
-function updateWarningsDisplay() {
+// ─── WARNINGS LIST ─────────────────────────────────────────
+function updateWarningsList(alerts) {
   const warningsList = document.getElementById('warnings-list');
   warningsList.innerHTML = '';
 
-  activeAlerts.forEach(alert => {
+  if (alerts.length === 0) {
+    document.getElementById('warnings-box').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('warnings-box').style.display = 'block';
+
+  alerts.forEach(alert => {
     const props = alert.properties;
     const zone = getAlertZone(alert);
-    const county = COUNTY_NAMES[zone] || zone;
+    const county = OHIO_COUNTY_NAMES[zone] || props.areaDesc || 'Unknown';
     const event = props.event || 'Warning';
-    const severity = props.severity || '';
     const info = props.information && props.information[0] ? props.information[0] : {};
 
     const eventLower = event.toLowerCase();
@@ -551,30 +599,30 @@ function updateWarningsDisplay() {
     item.className = 'warning-item' + (isWinter ? ' winter' : '') + (isFlood ? ' flood' : '');
     item.innerHTML = `
       <div class="w-type">${event}</div>
-      <div class="w-county">${county}, OH</div>
+      <div class="w-county">${county}</div>
       ${info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : ''}
     `;
 
     item.addEventListener('click', () => {
-      if (alert.geometry) {
+      // Zoom to alert
+      const layer = L.geoJSON(alert.geometry);
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) {
         map.addLayer(warningsLayer);
         document.getElementById('toggle-warnings').checked = true;
-        const bounds = L.geoJSON(alert.geometry).getBounds();
-        if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
+        map.fitBounds(bounds, {padding: [50, 50]});
       }
     });
     item.style.cursor = 'pointer';
 
     warningsList.appendChild(item);
   });
-
-  document.getElementById('warnings-box').style.display = 'block';
 }
 
 // ─── INIT ──────────────────────────────────────────────────
 initMap();
-fetchAlerts();
-setInterval(fetchAlerts, 60000);
+fetchAllAlerts();
+setInterval(fetchAllAlerts, 60000);
 </script>
 </body>
 </html>
