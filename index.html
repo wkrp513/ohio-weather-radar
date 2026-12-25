@@ -9,66 +9,26 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
-
-  /* Header */
-  #header {
-    background: #161b22; padding: 8px 16px;
-    border-bottom: 2px solid #238636;
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
-  }
+  #header { background: #161b22; padding: 8px 16px; border-bottom: 2px solid #238636; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   #header h1 { font-size: 1rem; color: #3fb950; white-space: nowrap; }
   #status-bar { display: flex; align-items: center; gap: 8px; font-size: 0.7rem; }
   #status-bar .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin-right: 4px; vertical-align: middle; }
   #status-bar .dot.live { background: #3fb950; }
   #status-bar .dot.error { background: #f85149; }
   #alert-count { font-size: 0.75rem; color: #f0883e; font-weight: bold; }
-
-  /* Map */
   #map { height: calc(100vh - 40px); width: 100%; }
-
-  /* Layer Toggle Panel */
-  #layer-panel {
-    position: absolute; top: 10px; right: 10px; z-index: 1000;
-  }
-  #layer-toggle-btn {
-    background: #161b22; color: #e6edf3; border: 1px solid #30363d;
-    padding: 8px 14px; border-radius: 6px; cursor: pointer;
-    font-size: 0.75rem; font-weight: bold;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-    transition: background 0.15s;
-  }
+  #layer-panel { position: absolute; top: 10px; right: 10px; z-index: 1000; }
+  #layer-toggle-btn { background: #161b22; color: #e6edf3; border: 1px solid #30363d; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
   #layer-toggle-btn:hover { background: #21262d; }
-
-  #layer-list {
-    position: absolute; top: 40px; right: 0;
-    background: #161b22; border: 1px solid #30363d;
-    border-radius: 8px; padding: 8px 0;
-    min-width: 220px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
-    display: none;
-  }
+  #layer-list { position: absolute; top: 40px; right: 0; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 8px 0; min-width: 220px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); display: none; }
   #layer-list.open { display: block; }
-  .layer-item {
-    display: flex; align-items: center; gap: 10px;
-    padding: 8px 14px; cursor: pointer;
-    font-size: 0.75rem; transition: background 0.15s;
-  }
+  .layer-item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; font-size: 0.75rem; }
   .layer-item:hover { background: #1c2129; }
-  .layer-item input[type="checkbox"] {
-    accent-color: #3fb950; width: 16px; height: 16px; cursor: pointer;
-  }
+  .layer-item input[type="checkbox"] { accent-color: #3fb950; width: 16px; height: 16px; cursor: pointer; }
   .layer-item .layer-icon { font-size: 1rem; width: 20px; text-align: center; }
   .layer-item .layer-label { flex: 1; }
   .layer-item .layer-desc { font-size: 0.6rem; color: #8b949e; }
-
-  /* County Status */
-  #county-status {
-    position: absolute; top: 10px; left: 10px; z-index: 1000;
-    background: #161b22; border: 1px solid #30363d;
-    border-radius: 8px; padding: 10px 14px;
-    min-width: 200px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-  }
+  #county-status { position: absolute; top: 10px; left: 10px; z-index: 1000; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 14px; min-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
   #county-status h3 { color: #3fb950; font-size: 0.7rem; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
   #county-status table { width: 100%; font-size: 0.65rem; border-collapse: collapse; }
   #county-status table tr { border-bottom: 1px solid #21262d; }
@@ -79,86 +39,34 @@
   #county-status table .status-alert { color: #f85149; font-weight: bold; }
   #county-status table .status-clear { color: #3fb950; font-weight: bold; }
   #county-status table .status-warn { color: #d29922; font-weight: bold; }
-
-  /* Active Warnings Box — scrollable */
-  #warnings-box {
-    position: absolute; bottom: 10px; left: 10px; z-index: 1000;
-    background: #161b22; border: 1px solid #f85149;
-    border-radius: 8px; padding: 10px 14px;
-    max-width: 320px;
-    max-height: 45vh;
-    overflow-y: auto;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    display: none;
-  }
+  #warnings-box { position: absolute; bottom: 10px; left: 10px; z-index: 1000; background: #161b22; border: 1px solid #f85149; border-radius: 8px; padding: 10px 14px; max-width: 320px; max-height: 45vh; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.4); display: none; }
   #warnings-box::-webkit-scrollbar { width: 6px; }
   #warnings-box::-webkit-scrollbar-track { background: #0d1117; border-radius: 3px; }
   #warnings-box::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
   #warnings-box::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
-  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; position: sticky; top: 0; background: #161b22; padding-bottom: 4px; }
-  #warnings-list { padding-bottom: 4px; }
-  .warning-item {
-    background: #0d1117; border-left: 3px solid #f85149;
-    padding: 6px 10px; margin-bottom: 4px; border-radius: 0 4px 4px 0;
-    font-size: 0.65rem;
-  }
+  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; }
+  .warning-item { background: #0d1117; border-left: 3px solid #f85149; padding: 6px 10px; margin-bottom: 4px; border-radius: 0 4px 4px 0; font-size: 0.65rem; }
   .warning-item.winter { border-left-color: #58a6ff; }
   .warning-item.flood { border-left-color: #1ca0e8; }
   .warning-item .w-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.6rem; }
   .warning-item .w-county { color: #8b949e; margin-top: 2px; }
   .warning-item .w-expire { color: #6e7681; font-size: 0.55rem; margin-top: 1px; }
-
-  /* Loading */
   #loading { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0d1117; display: flex; align-items: center; justify-content: center; z-index: 2000; }
   #loading .spinner { width: 40px; height: 40px; border: 4px solid #21262d; border-top-color: #3fb950; border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Legend */
-  #legend {
-    position: absolute; bottom: 10px; right: 10px; z-index: 1000;
-    background: #161b22; border: 1px solid #30363d;
-    border-radius: 8px; padding: 10px;
-    font-size: 0.6rem;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-    display: none;
-  }
+  #legend { position: absolute; bottom: 10px; right: 10px; z-index: 1000; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px; font-size: 0.6rem; box-shadow: 0 4px 12px rgba(0,0,0,0.4); display: none; }
   #legend h4 { color: #8b949e; margin-bottom: 6px; font-size: 0.65rem; }
   .legend-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
   .legend-color { width: 16px; height: 10px; border-radius: 2px; }
-
-  /* Custom hover box for map polygons */
-  #hover-box {
-    position: absolute; z-index: 2000;
-    background: #161b22; border: 1px solid #f85149;
-    border-radius: 8px; padding: 10px 14px;
-    max-width: 300px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-    display: none;
-    pointer-events: none;
-    font-size: 0.7rem;
-    line-height: 1.4;
-  }
+  #hover-box { position: absolute; z-index: 2000; background: #161b22; border: 1px solid #f85149; border-radius: 8px; padding: 10px 14px; max-width: 300px; box-shadow: 0 4px 16px rgba(0,0,0,0.6); display: none; pointer-events: none; font-size: 0.7rem; line-height: 1.4; }
   #hover-box .hb-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.65rem; }
   #hover-box .hb-county { color: #c9d1d9; margin-top: 3px; font-size: 0.7rem; }
   #hover-box .hb-sev { color: #8b949e; font-size: 0.6rem; margin-top: 2px; }
   #hover-box .hb-msg { color: #6e7681; font-size: 0.6rem; margin-top: 4px; font-style: italic; }
-
-  @media (max-width: 600px) {
-    #header { padding: 6px 10px; }
-    #header h1 { font-size: 0.8rem; }
-    #county-status { top: 42px; left: 5px; min-width: 160px; padding: 8px 10px; }
-    #layer-panel { top: 5px; right: 5px; }
-    #layer-list { min-width: 200px; }
-    #warnings-box { max-width: 260px; bottom: 5px; left: 5px; }
-    #legend { bottom: 5px; right: 5px; }
-    #hover-box { max-width: 220px; }
-  }
 </style>
 </head>
 <body>
-
 <div id="loading"><div class="spinner"></div></div>
-
 <div id="header">
   <h1>🌦 Ohio Weather Radar Monitor</h1>
   <div id="status-bar">
@@ -167,57 +75,22 @@
     <span><span class="dot" id="status-dot"></span><span id="status-text">Initializing...</span></span>
   </div>
 </div>
-
 <div id="map"></div>
-
-<!-- Hover Box for map polygons -->
 <div id="hover-box">
   <div class="hb-type" id="hb-type"></div>
   <div class="hb-county" id="hb-county"></div>
   <div class="hb-sev" id="hb-sev"></div>
   <div class="hb-msg" id="hb-msg"></div>
 </div>
-
-<!-- Layer Toggle -->
 <div id="layer-panel">
   <button id="layer-toggle-btn">📡 Layers ▾</button>
   <div id="layer-list">
-    <label class="layer-item" id="layer-item-composite">
-      <input type="checkbox" id="toggle-composite">
-      <span class="layer-icon">🌧️</span>
-      <div>
-        <div class="layer-label">Radar Composite</div>
-        <div class="layer-desc">Precipitation intensity (dBZ)</div>
-      </div>
-    </label>
-    <label class="layer-item" id="layer-item-velocity">
-      <input type="checkbox" id="toggle-velocity">
-      <span class="layer-icon">🌀</span>
-      <div>
-        <div class="layer-label">Radar Velocity</div>
-        <div class="layer-desc">Wind toward/away from radar</div>
-      </div>
-    </label>
-    <label class="layer-item" id="layer-item-echo-tops">
-      <input type="checkbox" id="toggle-echo-tops">
-      <span class="layer-icon">⛰️</span>
-      <div>
-        <div class="layer-label">Echo Tops</div>
-        <div class="layer-desc">Storm height / intensity</div>
-      </div>
-    </label>
-    <label class="layer-item" id="layer-item-warnings">
-      <input type="checkbox" id="toggle-warnings">
-      <span class="layer-icon">⚠️</span>
-      <div>
-        <div class="layer-label">Active Warnings</div>
-        <div class="layer-desc">All US alerts (map-based)</div>
-      </div>
-    </label>
+    <label class="layer-item"><input type="checkbox" id="toggle-composite"><span class="layer-icon">🌧️</span><div><div class="layer-label">Radar Composite</div><div class="layer-desc">Precipitation intensity (dBZ)</div></div></label>
+    <label class="layer-item"><input type="checkbox" id="toggle-velocity"><span class="layer-icon">🌀</span><div><div class="layer-label">Radar Velocity</div><div class="layer-desc">Wind toward/away from radar</div></div></label>
+    <label class="layer-item"><input type="checkbox" id="toggle-echo-tops"><span class="layer-icon">⛰️</span><div><div class="layer-label">Echo Tops</div><div class="layer-desc">Storm height / intensity</div></div></label>
+    <label class="layer-item"><input type="checkbox" id="toggle-warnings"><span class="layer-icon">⚠️</span><div><div class="layer-label">Active Warnings</div><div class="layer-desc">All US alerts (map-based)</div></div></label>
   </div>
 </div>
-
-<!-- County Status -->
 <div id="county-status">
   <h3>County Status</h3>
   <table>
@@ -229,183 +102,53 @@
     <tr><td>Clermont (OH)</td><td id="status-OHZ077">Checking...</td></tr>
   </table>
 </div>
-
-<!-- Active Warnings List (scrollable) -->
 <div id="warnings-box">
   <h3>⚠ Active Warnings</h3>
   <div id="warnings-list"></div>
 </div>
-
-<!-- Legend (shown when radar layers active) -->
-<div id="legend">
-  <h4 id="legend-title">Legend</h4>
-  <div id="legend-content"></div>
-</div>
-
+<div id="legend"><h4 id="legend-title">Legend</h4><div id="legend-content"></div></div>
 <script>
-// ─── CONFIG ────────────────────────────────────────────────
 const OHIO_ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
 const OHIO_COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
-
-const OHIO_ALERT_TYPES = [
-  'Tornado Warning',
-  'Severe Thunderstorm Warning',
-  'Flash Flood Warning',
-  'Flood Warning',
-  'Winter Storm Warning',
-  'Winter Weather Advisory',
-  'Winter Storm Watch',
-  'Blizzard Warning',
-  'Flood Advisory',
-  'Flash Flood Advisory',
-  'Tornado Watch',
-  'Severe Thunderstorm Watch',
-  'Flash Flood Watch',
-  'Flood Watch'
-];
-
-// ─── STATE ─────────────────────────────────────────────────
+const OHIO_ALERT_TYPES = ['Tornado Warning','Severe Thunderstorm Warning','Flash Flood Warning','Flood Warning','Winter Storm Warning','Winter Weather Advisory','Winter Storm Watch','Blizzard Warning','Flood Advisory','Flash Flood Advisory','Tornado Watch','Severe Thunderstorm Watch','Flash Flood Watch','Flood Watch'];
 let map, radarCompositeLayer, radarVelocityLayer, radarEchoTopsLayer, warningsLayer;
-let allActiveAlerts = [];
-let filteredAlerts = [];
-let hoveredLayer = null;
+let allActiveAlerts = [], filteredAlerts = [];
 
-// ─── MAP INIT ──────────────────────────────────────────────
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
-
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19
-  }).addTo(map);
-
-  radarCompositeLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png',
-    {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
-  );
-
-  radarVelocityLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png',
-    {opacity: 0.7, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
-  );
-
-  radarEchoTopsLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png',
-    {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
-  );
-
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap', maxZoom: 19}).addTo(map);
+  radarCompositeLayer = L.tileLayer('https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 100, attribution: 'Radar: IEM'});
+  radarVelocityLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 99, attribution: 'Radar: IEM'});
+  radarEchoTopsLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 98, attribution: 'Radar: IEM'});
   warningsLayer = L.layerGroup().addTo(map);
-
   map.setView([39.85, -83.1], 7);
 
-  // ── Toggle handlers ──
-  document.getElementById('toggle-composite').addEventListener('change', function() {
-    if (this.checked) {
-      map.addLayer(radarCompositeLayer);
-      updateLegend('composite');
-    } else {
-      map.removeLayer(radarCompositeLayer);
-      hideLegend();
-    }
-  });
+  document.getElementById('toggle-composite').addEventListener('change', function() { this.checked ? map.addLayer(radarCompositeLayer) : map.removeLayer(radarCompositeLayer); this.checked ? updateLegend('composite') : hideLegend(); });
+  document.getElementById('toggle-velocity').addEventListener('change', function() { this.checked ? map.addLayer(radarVelocityLayer) : map.removeLayer(radarVelocityLayer); this.checked ? updateLegend('velocity') : hideLegend(); });
+  document.getElementById('toggle-echo-tops').addEventListener('change', function() { this.checked ? map.addLayer(radarEchoTopsLayer) : map.removeLayer(radarEchoTopsLayer); this.checked ? updateLegend('echo-tops') : hideLegend(); });
+  document.getElementById('toggle-warnings').addEventListener('change', function() { this.checked ? (map.addLayer(warningsLayer), filterByViewport()) : (map.removeLayer(warningsLayer), hideHoverBox()); });
 
-  document.getElementById('toggle-velocity').addEventListener('change', function() {
-    if (this.checked) {
-      map.addLayer(radarVelocityLayer);
-      updateLegend('velocity');
-    } else {
-      map.removeLayer(radarVelocityLayer);
-      hideLegend();
-    }
-  });
-
-  document.getElementById('toggle-echo-tops').addEventListener('change', function() {
-    if (this.checked) {
-      map.addLayer(radarEchoTopsLayer);
-      updateLegend('echo-tops');
-    } else {
-      map.removeLayer(radarEchoTopsLayer);
-      hideLegend();
-    }
-  });
-
-  document.getElementById('toggle-warnings').addEventListener('change', function() {
-    if (this.checked) {
-      map.addLayer(warningsLayer);
-      filterByViewport();
-    } else {
-      map.removeLayer(warningsLayer);
-      document.getElementById('warnings-box').style.display = 'none';
-      hideHoverBox();
-    }
-  });
-
-  // Layer panel toggle
   const panelBtn = document.getElementById('layer-toggle-btn');
   const layerList = document.getElementById('layer-list');
-  panelBtn.addEventListener('click', function(e) {
-    e.stopPropagation();
-    layerList.classList.toggle('open');
-    this.textContent = layerList.classList.contains('open') ? '📡 Layers ▴' : '📡 Layers ▾';
-  });
-  document.addEventListener('click', function(e) {
-    if (!document.getElementById('layer-panel').contains(e.target)) {
-      layerList.classList.remove('open');
-      panelBtn.textContent = '📡 Layers ▾';
-    }
-  });
-
-  // Viewport-based filtering
-  map.on('moveend move zoom end', function() {
-    if (document.getElementById('toggle-warnings').checked) {
-      filterByViewport();
-    }
-  });
+  panelBtn.addEventListener('click', function(e) { e.stopPropagation(); layerList.classList.toggle('open'); this.textContent = layerList.classList.contains('open') ? '📡 Layers ▴' : '📡 Layers ▾'; });
+  document.addEventListener('click', function(e) { if (!document.getElementById('layer-panel').contains(e.target)) { layerList.classList.remove('open'); panelBtn.textContent = '📡 Layers ▾'; } });
+  map.on('moveend', function() { if (document.getElementById('toggle-warnings').checked) filterByViewport(); });
 }
 
-// ─── LEGEND ────────────────────────────────────────────────
 function updateLegend(type) {
   const legend = document.getElementById('legend');
   const title = document.getElementById('legend-title');
   const content = document.getElementById('legend-content');
-
   let html = '';
-  if (type === 'composite') {
-    title.textContent = '🌧️ Reflectivity (dBZ)';
-    html = `
-      <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> Moderate (35-50)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#fd9500"></div> Heavy (50-60)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (60+)</div>
-    `;
-  } else if (type === 'velocity') {
-    title.textContent = '🌀 Velocity (m/s)';
-    html = `
-      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Toward radar</div>
-      <div class="legend-row"><div class="legend-color" style="background:#ff0000"></div> Away from radar</div>
-      <div class="legend-row" style="color:#f85149;font-weight:bold;margin-top:4px">Red+Green adjacent = rotation!</div>
-    `;
-  } else if (type === 'echo-tops') {
-    title.textContent = '⛰️ Echo Tops (ft MSL)';
-    html = `
-      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low (&lt; 15,000)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Moderate (15-25K)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> High (25-35K)</div>
-      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (35K+)</div>
-    `;
-  }
+  if (type === 'composite') { title.textContent = '🌧️ Reflectivity (dBZ)'; html = '<div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div><div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> Moderate (35-50)</div><div class="legend-row"><div class="legend-color" style="background:#fd9500"></div> Heavy (50-60)</div><div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (60+)</div>'; }
+  else if (type === 'velocity') { title.textContent = '🌀 Velocity (m/s)'; html = '<div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Toward</div><div class="legend-row"><div class="legend-color" style="background:#ff0000"></div> Away</div>'; }
+  else if (type === 'echo-tops') { title.textContent = '⛰️ Echo Tops (ft MSL)'; html = '<div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low</div><div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Mod</div><div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> High</div><div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme</div>'; }
   content.innerHTML = html;
   legend.style.display = 'block';
 }
 
-function hideLegend() {
-  const anyRadar = radarCompositeLayer._map || radarVelocityLayer._map || radarEchoTopsLayer._map;
-  if (!anyRadar) {
-    document.getElementById('legend').style.display = 'none';
-  }
-}
+function hideLegend() { if (!radarCompositeLayer._map && !radarVelocityLayer._map && !radarEchoTopsLayer._map) { document.getElementById('legend').style.display = 'none'; } }
 
-// ─── HOVER BOX ─────────────────────────────────────────────
 const hoverBox = document.getElementById('hover-box');
 const hbType = document.getElementById('hb-type');
 const hbCounty = document.getElementById('hb-county');
@@ -414,284 +157,149 @@ const hbMsg = document.getElementById('hb-msg');
 
 function showHoverBox(alert, latlng) {
   const props = alert.properties;
-  const event = props.event || 'Alert';
-  const areaDesc = props.areaDesc || 'Unknown';
-  const sev = props.severity || '';
-  const urgency = props.urgency || '';
-
-  // Clean description text
-  let msg = '';
-  if (props.description) {
-    msg = props.description.replace(/<[^>]*>/g, '').trim();
-    if (msg.length > 150) msg = msg.substring(0, 150) + '...';
-  }
-
-  hbType.textContent = event;
-  hbCounty.textContent = areaDesc;
-  hbSev.textContent = [sev, urgency].filter(Boolean).join(' / ');
+  let msg = props.description ? props.description.replace(/<[^>]*>/g, '').trim().substring(0, 150) : '';
+  hbType.textContent = props.event || 'Alert';
+  hbCounty.textContent = props.areaDesc || 'Unknown';
+  hbSev.textContent = [props.severity, props.urgency].filter(Boolean).join(' / ');
   hbMsg.textContent = msg || '';
-
-  // Show the box
   hoverBox.style.display = 'block';
-
-  // Position it near the mouse/pointer, but keep on screen
-  const mapContainer = map.getContainer();
   const point = map.latLngToContainerPoint(latlng);
-  let left = point.x + 15;
-  let top = point.y - 10;
-
-  // Keep box on screen
+  let left = point.x + 15, top = point.y - 10;
+  const mapRect = map.getContainer().getBoundingClientRect();
   const boxRect = hoverBox.getBoundingClientRect();
-  const mapRect = mapContainer.getBoundingClientRect();
-  if (left + boxRect.width > mapRect.right) {
-    left = point.x - boxRect.width - 15;
-  }
-  if (top + boxRect.height > mapRect.bottom) {
-    top = mapRect.bottom - boxRect.height - 10;
-  }
+  if (left + boxRect.width > mapRect.right) left = point.x - boxRect.width - 15;
+  if (top + boxRect.height > mapRect.bottom) top = mapRect.bottom - boxRect.height - 10;
   if (top < mapRect.top) top = mapRect.top + 10;
-
   hoverBox.style.left = left + 'px';
   hoverBox.style.top = top + 'px';
 }
 
-function hideHoverBox() {
-  hoverBox.style.display = 'none';
-}
+function hideHoverBox() { hoverBox.style.display = 'none'; }
 
-// ─── DATA FETCHING ─────────────────────────────────────────
 async function safeFetch(url) {
   try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(url, {signal: controller.signal});
-    clearTimeout(t);
-    if (res.ok) return await res.json();
-  } catch (e) { console.log('Direct failed, trying proxies...'); }
-
-  const proxies = [
-    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
-    'https://corsproxy.io/?' + encodeURIComponent(url)
-  ];
-  for (const proxyUrl of proxies) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    const r = await fetch(url, {signal: c.signal}); clearTimeout(t);
+    if (r.ok) return await r.json();
+  } catch(e) {}
+  const proxies = ['https://api.allorigins.win/raw?url=' + encodeURIComponent(url), 'https://corsproxy.io/?' + encodeURIComponent(url)];
+  for (const pu of proxies) {
     try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(proxyUrl, {signal: controller.signal});
-      clearTimeout(t);
-      if (res.ok) {
-        const text = await res.text();
-        return JSON.parse(text);
-      }
-    } catch (e) { /* skip */ }
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+      const r = await fetch(pu, {signal: c.signal}); clearTimeout(t);
+      if (r.ok) return JSON.parse(await r.text());
+    } catch(e) {}
   }
   return null;
 }
 
-// ─── GEOJSON LAYER WITH HOVER ──────────────────────────────
 function createWarningLayer(alert) {
   const props = alert.properties;
-  const geom = alert.geometry;
-
   const sev = (props.severity || '').toLowerCase();
   let color = '#8b949e';
   if (sev.includes('warning')) color = '#f85149';
   else if (sev.includes('watch')) color = '#f0883e';
-  else if (sev.includes('advisory') || sev.includes('statement')) color = '#d29922';
-
-  const options = {
-    style: {
-      color: color,
-      fillColor: color,
-      fillOpacity: 0.2,
-      weight: 2
-    },
-    highlightStyle: {
-      weight: 4,
-      fillOpacity: 0.35
-    }
-  };
-
-  const layer = L.geoJSON(geom, options);
-
-  // Mouse events on polygon features
-  layer.eachLayer(function(featureLayer) {
-    featureLayer.on('mouseover', function(e) {
-      hoveredLayer = featureLayer;
-      featureLayer.setStyle({ weight: 4, fillOpacity: 0.35 });
-      // Get the latlng from the event
-      let latlng;
-      if (e.target && e.target.getLatLng) {
-        latlng = e.target.getLatLng();
-      } else if (e.latlng) {
-        latlng = e.latlng;
-      } else {
-        latlng = map.getCenter();
-      }
-      showHoverBox(alert, latlng);
+  else if (sev.includes('advisory')) color = '#d29922';
+  const layer = L.geoJSON(alert.geometry, {
+    style: {color: color, fillColor: color, fillOpacity: 0.2, weight: 2},
+    highlightStyle: {weight: 4, fillOpacity: 0.35}
+  });
+  layer.eachLayer(function(FL) {
+    FL.on('mouseover', function(e) {
+      FL.setStyle({weight: 4, fillOpacity: 0.35});
+      let ll = FL.getLatLng ? FL.getLatLng() : (e.latlng || map.getCenter());
+      showHoverBox(alert, ll);
     });
-
-    featureLayer.on('mouseout', function(e) {
-      if (hoveredLayer === featureLayer) {
-        hoveredLayer = null;
-        featureLayer.setStyle(options.style);
-      }
-      hideHoverBox();
-    });
-
-    featureLayer.on('click', function(e) {
+    FL.on('mouseout', function() { FL.setStyle({weight: 2, fillOpacity: 0.2}); hideHoverBox(); });
+    FL.on('click', function() {
       map.addLayer(warningsLayer);
       document.getElementById('toggle-warnings').checked = true;
-      const bounds = layer.getBounds();
-      if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
+      const b = layer.getBounds(); if (b.isValid()) map.fitBounds(b, {padding: [50, 50]});
     });
   });
-
   return layer;
 }
 
-// ─── FETCH ALL US ALERTS ───────────────────────────────────
-function fetchAllAlerts() {
-  const statusDot = document.getElementById('status-dot');
-  const statusText = document.getElementById('status-text');
-  statusDot.className = 'dot';
-  statusText.textContent = 'Fetching alerts...';
-
-  safeFetch('https://api.weather.gov/alerts/active.json')
-    .then(data => {
-      if (!data || !data.features) {
-        console.error('No alert data received');
-        statusDot.className = 'dot error';
-        statusText.textContent = 'Error';
-        document.getElementById('loading').style.display = 'none';
-        return;
-      }
-
-      allActiveAlerts = data.features.filter(alert => isRelevantAlert(alert));
-      console.log('Total OHIO-relevant alerts nationwide:', allActiveAlerts.length);
-
-      updateOhioCountyStatus();
-      filterByViewport();
-
-      document.getElementById('loading').style.display = 'none';
-      statusDot.className = 'dot live';
-      statusText.textContent = 'Live';
-      document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
-      document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
-    })
-    .catch(err => {
-      console.error('Fetch error:', err);
-      statusDot.className = 'dot error';
-      statusText.textContent = 'Error';
-      document.getElementById('loading').style.display = 'none';
-    });
-}
-
-// ─── FILTER BY VIEWPORT ────────────────────────────────────
-function filterByViewport() {
-  const bounds = map.getBounds();
-
-  filteredAlerts = allActiveAlerts.filter(alert => {
-    const geom = alert.geometry;
-    if (!geom) return false;
-    const layer = L.geoJSON(geom);
-    const alertBounds = layer.getBounds();
-    if (!alertBounds.isValid()) return false;
-    return bounds.intersects(alertBounds);
-  });
-
-  // Clear and rebuild GeoJSON layer
-  warningsLayer.clearLayers();
-  filteredAlerts.forEach(alert => {
-    const layer = createWarningLayer(alert);
-    layer.eachLayer(l => warningsLayer.addLayer(l));
-  });
-
-  updateWarningsList(filteredAlerts);
-  document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
-}
-
-// ─── ALERT FILTERING ───────────────────────────────────────
 function isRelevantAlert(alert) {
   const event = (alert.properties.event || '');
-  return OHIO_ALERT_TYPES.some(type => event.includes(type));
+  return OHIO_ALERT_TYPES.some(t => event.includes(t));
 }
 
 function getAlertZone(alert) {
   const p = alert.properties;
   if (p.geocode && p.geocode.ZONE) return p.geocode.ZONE;
-  if (p.parameters && p.parameters.ZONECODE) {
-    const z = p.parameters.ZONECODE;
-    if (Array.isArray(z) && z[0]) return z[0];
-    if (typeof z === 'string') return z;
-  }
-  if (p.affects && Array.isArray(p.affects) && p.affects[0]) return p.affects[0];
+  if (p.parameters && p.parameters.ZONECODE) { const z = p.parameters.ZONECODE; return Array.isArray(z) && z[0] ? z[0] : (typeof z === 'string' ? z : null); }
+  if (p.affects && p.affects[0]) return p.affects[0];
   return 'Unknown';
 }
 
-// ─── OHIO COUNTY STATUS ────────────────────────────────────
 function updateOhioCountyStatus() {
-  OHIO_ZONES.forEach(zone => {
-    const el = document.getElementById('status-' + zone);
-    if (el) {
-      el.textContent = 'Clear';
-      el.className = 'status-clear';
-    }
-  });
-
+  OHIO_ZONES.forEach(zone => { const el = document.getElementById('status-' + zone); if (el) { el.textContent = 'Clear'; el.className = 'status-clear'; } });
   allActiveAlerts.forEach(alert => {
     const zone = getAlertZone(alert);
     if (OHIO_COUNTY_NAMES[zone]) {
       const el = document.getElementById('status-' + zone);
-      if (el) {
-        const sev = (alert.properties.severity || '').toLowerCase();
-        if (sev.includes('warning')) {
-          el.textContent = 'Warning';
-          el.className = 'status-alert';
-        } else {
-          el.textContent = 'Watch/Advisory';
-          el.className = 'status-warn';
-        }
-      }
+      if (el) { const sev = (alert.properties.severity || '').toLowerCase(); el.textContent = sev.includes('warning') ? 'Warning' : 'Watch/Advisory'; el.className = sev.includes('warning') ? 'status-alert' : 'status-warn'; }
     }
   });
 }
 
-// ─── WARNINGS LIST (scrollable) ────────────────────────────
 function updateWarningsList(alerts) {
-  const warningsBox = document.getElementById('warnings-box');
-  const warningsList = document.getElementById('warnings-list');
-  warningsList.innerHTML = '';
-
-  if (alerts.length === 0) {
-    warningsBox.style.display = 'none';
-    return;
-  }
-
-  warningsBox.style.display = 'block';
-
+  const wb = document.getElementById('warnings-box');
+  const wl = document.getElementById('warnings-list');
+  wl.innerHTML = '';
+  if (alerts.length === 0) { wb.style.display = 'none'; return; }
+  wb.style.display = 'block';
   alerts.forEach(alert => {
     const props = alert.properties;
     const zone = getAlertZone(alert);
     const county = OHIO_COUNTY_NAMES[zone] || props.areaDesc || 'Unknown';
     const event = props.event || 'Warning';
     const info = props.information && props.information[0] ? props.information[0] : {};
-
-    const eventLower = event.toLowerCase();
-    const isWinter = eventLower.includes('winter') || eventLower.includes('blizzard');
-    const isFlood = eventLower.includes('flood') && !isWinter;
-
-    const item = document.createElement('div');
-    item.className = 'warning-item' + (isWinter ? ' winter' : '') + (isFlood ? ' flood' : '');
-    item.innerHTML = `
-      <div class="w-type">${event}</div>
-      <div class="w-county">${county}</div>
-      ${info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : ''}
-    `;
-
-    item.addEventListener('click', () => {
+    const el = document.createElement('div');
+    const isWinter = event.toLowerCase().includes('winter') || event.toLowerCase().includes('blizzard');
+    const isFlood = event.toLowerCase().includes('flood') && !isWinter;
+    el.className = 'warning-item' + (isWinter ? ' winter' : '') + (isFlood ? ' flood' : '');
+    el.innerHTML = '<div class="w-type">' + event + '</div><div class="w-county">' + county + '</div>' + (info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : '');
+    el.addEventListener('click', function() {
       map.addLayer(warningsLayer);
       document.getElementById('toggle-warnings').checked = true;
-      const layer = L.geoJSON(alert.geometry);
-      const bounds = layer.getBounds();
-      if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
+      const b = L.geoJSON(alert.geometry).getBounds(); if (b.isValid()) map.fitBounds(b, {padding: [50, 50]});
+    });
+    wl.appendChild(el);
+  });
+}
+
+function filterByViewport() {
+  const bounds = map.getBounds();
+  filteredAlerts = allActiveAlerts.filter(alert => {
+    const l = L.geoJSON(alert.geometry);
+    const b = l.getBounds(); return b.isValid() && bounds.intersects(b);
+  });
+  warningsLayer.clearLayers();
+  filteredAlerts.forEach(alert => { createWarningLayer(alert).eachLayer(l => warningsLayer.addLayer(l)); });
+  updateWarningsList(filteredAlerts);
+  document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
+}
+
+function fetchAllAlerts() {
+  const sd = document.getElementById('status-dot'), st = document.getElementById('status-text');
+  sd.className = 'dot'; st.textContent = 'Fetching...';
+  safeFetch('https://api.weather.gov/alerts/active.json').then(data => {
+    if (!data || !data.features) { sd.className = 'dot error'; st.textContent = 'Error'; document.getElementById('loading').style.display = 'none'; return; }
+    allActiveAlerts = data.features.filter(a => isRelevantAlert(a));
+    updateOhioCountyStatus();
+    filterByViewport();
+    document.getElementById('loading').style.display = 'none';
+    sd.className = 'dot live'; st.textContent = 'Live';
+    document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
+  }).catch(err => { console.error(err); sd.className = 'dot error'; st.textContent = 'Error'; document.getElementById('loading').style.display = 'none'; });
+}
+
+initMap();
+fetchAllAlerts();
+setInterval(fetchAllAlerts, 60000);
+</script>
+</body>
+</html>
