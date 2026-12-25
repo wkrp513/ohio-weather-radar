@@ -26,7 +26,7 @@
   /* Map */
   #map { height: calc(100vh - 40px); width: 100%; }
 
-  /* Layer Toggle Panel — dropdown style */
+  /* Layer Toggle Panel */
   #layer-panel {
     position: absolute; top: 10px; right: 10px; z-index: 1000;
   }
@@ -167,11 +167,11 @@
 <div id="layer-panel">
   <button id="layer-toggle-btn">📡 Layers ▾</button>
   <div id="layer-list">
-    <label class="layer-item" id="layer-item-reflectivity">
-      <input type="checkbox" id="toggle-reflectivity">
+    <label class="layer-item" id="layer-item-composite">
+      <input type="checkbox" id="toggle-composite">
       <span class="layer-icon">🌧️</span>
       <div>
-        <div class="layer-label">Radar Reflectivity</div>
+        <div class="layer-label">Radar Composite</div>
         <div class="layer-desc">Precipitation intensity (dBZ)</div>
       </div>
     </label>
@@ -183,12 +183,12 @@
         <div class="layer-desc">Wind toward/away from radar</div>
       </div>
     </label>
-    <label class="layer-item" id="layer-item-precip-type">
-      <input type="checkbox" id="toggle-precip-type">
-      <span class="layer-icon">🌨️</span>
+    <label class="layer-item" id="layer-item-echo-tops">
+      <input type="checkbox" id="toggle-echo-tops">
+      <span class="layer-icon">⛰️</span>
       <div>
-        <div class="layer-label">Precipitation Type</div>
-        <div class="layer-desc">Rain, snow, mixed, hail</div>
+        <div class="layer-label">Echo Tops</div>
+        <div class="layer-desc">Storm height / intensity</div>
       </div>
     </label>
     <label class="layer-item" id="layer-item-warnings">
@@ -252,32 +252,32 @@ const OHIO_ALERT_TYPES = [
 ];
 
 // ─── STATE ─────────────────────────────────────────────────
-let map, radarReflectivityLayer, radarVelocityLayer, radarPrecipLayer, warningsLayer;
+let map, radarCompositeLayer, radarVelocityLayer, radarEchoTopsLayer, warningsLayer;
 let activeAlerts = [];
 
 // ─── MAP INIT ──────────────────────────────────────────────
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
 
-  // Base map — back to OpenStreetMap
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  // Base map — OpenStreetMap (free, no API key needed)
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19
   }).addTo(map);
 
-  // ── Radar Layers ──
-  radarReflectivityLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n08-900913/{z}/{x}/{y}.png',
+  // ── Radar Layers (all verified working TMS layers from IEM) ──
+  radarCompositeLayer = L.tileLayer(
+    'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
   radarVelocityLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png',
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
-  radarPrecipLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-nAq-900913/{z}/{x}/{y}.png',
+  radarEchoTopsLayer = L.tileLayer(
+    'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-eet/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
@@ -287,12 +287,12 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
   map.setView([39.85, -83.1], 7);
 
   // ── Toggle handlers ──
-  document.getElementById('toggle-reflectivity').addEventListener('change', function() {
+  document.getElementById('toggle-composite').addEventListener('change', function() {
     if (this.checked) {
-      map.addLayer(radarReflectivityLayer);
-      updateLegend('reflectivity');
+      map.addLayer(radarCompositeLayer);
+      updateLegend('composite');
     } else {
-      map.removeLayer(radarReflectivityLayer);
+      map.removeLayer(radarCompositeLayer);
       hideLegend();
     }
   });
@@ -307,12 +307,12 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
     }
   });
 
-  document.getElementById('toggle-precip-type').addEventListener('change', function() {
+  document.getElementById('toggle-echo-tops').addEventListener('change', function() {
     if (this.checked) {
-      map.addLayer(radarPrecipLayer);
-      updateLegend('precip-type');
+      map.addLayer(radarEchoTopsLayer);
+      updateLegend('echo-tops');
     } else {
-      map.removeLayer(radarPrecipLayer);
+      map.removeLayer(radarEchoTopsLayer);
       hideLegend();
     }
   });
@@ -349,7 +349,7 @@ function updateLegend(type) {
   const content = document.getElementById('legend-content');
 
   let html = '';
-  if (type === 'reflectivity') {
+  if (type === 'composite') {
     title.textContent = '🌧️ Reflectivity (dBZ)';
     html = `
       <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div>
@@ -364,13 +364,13 @@ function updateLegend(type) {
       <div class="legend-row"><div class="legend-color" style="background:#ff0000"></div> Away from radar</div>
       <div class="legend-row" style="color:#f85149;font-weight:bold;margin-top:4px">Red+Green adjacent = rotation!</div>
     `;
-  } else if (type === 'precip-type') {
-    title.textContent = '🌨️ Precipitation Type';
+  } else if (type === 'echo-tops') {
+    title.textContent = '⛰️ Echo Tops (ft MSL)';
     html = `
-      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Rain</div>
-      <div class="legend-row"><div class="legend-color" style="background:#ffffff"></div> Snow</div>
-      <div class="legend-row"><div class="legend-color" style="background:#8b949e"></div> Mixed</div>
-      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Hail</div>
+      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low (< 15,000)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Moderate (15-25K)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> High (25-35K)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (35K+)</div>
     `;
   }
   content.innerHTML = html;
@@ -378,8 +378,7 @@ function updateLegend(type) {
 }
 
 function hideLegend() {
-  // Check if any radar is still active
-  const anyRadar = radarReflectivityLayer._map || radarVelocityLayer._map || radarPrecipLayer._map;
+  const anyRadar = radarCompositeLayer._map || radarVelocityLayer._map || radarEchoTopsLayer._map;
   if (!anyRadar) {
     document.getElementById('legend').style.display = 'none';
   }
@@ -533,7 +532,6 @@ function updateWarningsDisplay() {
     const severity = props.severity || '';
     const info = props.information && props.information[0] ? props.information[0] : {};
 
-    // Check if it's a winter event
     const isWinter = event.toLowerCase().includes('winter') || event.toLowerCase().includes('blizzard');
 
     const item = document.createElement('div');
@@ -544,7 +542,6 @@ function updateWarningsDisplay() {
       ${info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : ''}
     `;
 
-    // Click to zoom to alert
     item.addEventListener('click', () => {
       if (alert.geometry) {
         map.addLayer(warningsLayer);
