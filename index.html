@@ -17,7 +17,7 @@
   #status-bar .dot.error { background: #f85149; }
   #alert-count { font-size: 0.75rem; color: #f0883e; font-weight: bold; }
   #map { height: calc(100vh - 40px); width: 100%; }
-  #layer-panel { position: absolute; top: 10px; right: 10px; z-index: 1000; }
+  #layer-panel { position: absolute; top: 45px; right: 10px; z-index: 1000; }
   #layer-toggle-btn { background: #161b22; color: #e6edf3; border: 1px solid #30363d; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
   #layer-toggle-btn:hover { background: #21262d; }
   #layer-list { position: absolute; top: 40px; right: 0; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 8px 0; min-width: 220px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); display: none; }
@@ -28,7 +28,7 @@
   .layer-item .layer-icon { font-size: 1rem; width: 20px; text-align: center; }
   .layer-item .layer-label { flex: 1; }
   .layer-item .layer-desc { font-size: 0.6rem; color: #8b949e; }
-  #county-status { position: absolute; top: 10px; left: 10px; z-index: 1000; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 14px; min-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  #county-status { position: absolute; top: 45px; left: 10px; z-index: 1000; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 14px; min-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
   #county-status h3 { color: #3fb950; font-size: 0.7rem; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
   #county-status table { width: 100%; font-size: 0.65rem; border-collapse: collapse; }
   #county-status table tr { border-bottom: 1px solid #21262d; }
@@ -39,18 +39,6 @@
   #county-status table .status-alert { color: #f85149; font-weight: bold; }
   #county-status table .status-clear { color: #3fb950; font-weight: bold; }
   #county-status table .status-warn { color: #d29922; font-weight: bold; }
-  #warnings-box { position: absolute; bottom: 10px; left: 10px; z-index: 1000; background: #161b22; border: 1px solid #f85149; border-radius: 8px; padding: 10px 14px; max-width: 320px; max-height: 45vh; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.4); display: none; }
-  #warnings-box::-webkit-scrollbar { width: 6px; }
-  #warnings-box::-webkit-scrollbar-track { background: #0d1117; border-radius: 3px; }
-  #warnings-box::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
-  #warnings-box::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
-  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; }
-  .warning-item { background: #0d1117; border-left: 3px solid #f85149; padding: 6px 10px; margin-bottom: 4px; border-radius: 0 4px 4px 0; font-size: 0.65rem; }
-  .warning-item.winter { border-left-color: #58a6ff; }
-  .warning-item.flood { border-left-color: #1ca0e8; }
-  .warning-item .w-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.6rem; }
-  .warning-item .w-county { color: #8b949e; margin-top: 2px; }
-  .warning-item .w-expire { color: #6e7681; font-size: 0.55rem; margin-top: 1px; }
   #loading { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0d1117; display: flex; align-items: center; justify-content: center; z-index: 2000; }
   #loading .spinner { width: 40px; height: 40px; border: 4px solid #21262d; border-top-color: #3fb950; border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -101,10 +89,6 @@
     <tr><td>Hamilton (OH)</td><td id="status-OHZ061">Checking...</td></tr>
     <tr><td>Clermont (OH)</td><td id="status-OHZ077">Checking...</td></tr>
   </table>
-</div>
-<div id="warnings-box">
-  <h3>⚠ Active Warnings</h3>
-  <div id="warnings-list"></div>
 </div>
 <div id="legend"><h4 id="legend-title">Legend</h4><div id="legend-content"></div></div>
 <script>
@@ -244,32 +228,6 @@ function updateOhioCountyStatus() {
   });
 }
 
-function updateWarningsList(alerts) {
-  const wb = document.getElementById('warnings-box');
-  const wl = document.getElementById('warnings-list');
-  wl.innerHTML = '';
-  if (alerts.length === 0) { wb.style.display = 'none'; return; }
-  wb.style.display = 'block';
-  alerts.forEach(alert => {
-    const props = alert.properties;
-    const zone = getAlertZone(alert);
-    const county = OHIO_COUNTY_NAMES[zone] || props.areaDesc || 'Unknown';
-    const event = props.event || 'Warning';
-    const info = props.information && props.information[0] ? props.information[0] : {};
-    const el = document.createElement('div');
-    const isWinter = event.toLowerCase().includes('winter') || event.toLowerCase().includes('blizzard');
-    const isFlood = event.toLowerCase().includes('flood') && !isWinter;
-    el.className = 'warning-item' + (isWinter ? ' winter' : '') + (isFlood ? ' flood' : '');
-    el.innerHTML = '<div class="w-type">' + event + '</div><div class="w-county">' + county + '</div>' + (info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : '');
-    el.addEventListener('click', function() {
-      map.addLayer(warningsLayer);
-      document.getElementById('toggle-warnings').checked = true;
-      const b = L.geoJSON(alert.geometry).getBounds(); if (b.isValid()) map.fitBounds(b, {padding: [50, 50]});
-    });
-    wl.appendChild(el);
-  });
-}
-
 function filterByViewport() {
   const bounds = map.getBounds();
   filteredAlerts = allActiveAlerts.filter(alert => {
@@ -278,7 +236,6 @@ function filterByViewport() {
   });
   warningsLayer.clearLayers();
   filteredAlerts.forEach(alert => { createWarningLayer(alert).eachLayer(l => warningsLayer.addLayer(l)); });
-  updateWarningsList(filteredAlerts);
   document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
 }
 
