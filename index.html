@@ -259,9 +259,8 @@ let activeAlerts = [];
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
 
-  // Base map — CartoDB Dark (fits the theme better)
- // Option B: CartoDB Voyager (better detail, free)
-L.tileLayer('https://{s}.basemaps.cartocdn.com/voyager/{z}/{x}/{y}.png',{
+  // Base map — back to OpenStreetMap
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
     maxZoom: 19
   }).addTo(map);
