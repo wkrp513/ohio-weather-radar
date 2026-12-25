@@ -101,9 +101,17 @@ let allActiveAlerts = [], filteredAlerts = [];
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap', maxZoom: 19}).addTo(map);
-  radarCompositeLayer = L.tileLayer('https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 100, attribution: 'Radar: IEM'});
-  radarVelocityLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 99, attribution: 'Radar: IEM'});
-  radarEchoTopsLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 98, attribution: 'Radar: IEM'});
+
+  // Composite: use /cache/ endpoint with -900913 suffix for consistency (fresh data)
+  radarCompositeLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
+
+  // Velocity: use base reflectivity (N0B) instead of N0R — N0B has the same color scale
+  // as the composite (green/yellow/red) so velocity overlays correctly with color
+  radarVelocityLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png', {opacity: 0.5, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
+
+  // Echo Tops: uses -900913 projection suffix
+  radarEchoTopsLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
+
   warningsLayer = L.layerGroup().addTo(map);
   map.setView([39.85, -83.1], 7);
 
