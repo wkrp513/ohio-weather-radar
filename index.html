@@ -1,1 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ohio Weather Radar Monitor</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
 
+  /* Header */
+  #header {
+    background: #161b22; padding: 8px 16px;
+    border-bottom: 2px solid #238636;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  #header h1 { font-size: 1rem; color: #3fb950; white-space: nowrap; }
+  #status-bar { display: flex; align-items: center; gap: 8px; font-size: 0.7rem; }
+  #status-bar .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin-right: 4px; vertical-align: middle; }
+  #status-bar .dot.live { background: #3fb950; }
+  #status-bar .dot.error { background: #f85149; }
+  #alert-count { font-size: 0.75rem; color: #f0883e; font-weight: bold; }
+
+  /* Map */
+  #map { height: calc(100vh - 40px); width: 100%; }
+
+  /* Layer Toggle Panel — dropdown style */
+  #layer-panel {
+    position: absolute; top: 10px; right: 10px; z-index: 1000;
+  }
+  #layer-toggle-btn {
+    background: #161b22; color: #e6edf3; border: 1px solid #30363d;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer;
+    font-size: 0.75rem; font-weight: bold;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    transition: background 0.15s;
+  }
+  #layer-toggle-btn:hover { background: #21262d; }
+
+  #layer-list {
+    position: absolute; top: 40px; right: 0;
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; padding: 8px 0;
+    min-width: 220px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    display: none;
+  }
+  #layer-list.open { display: block; }
+  .layer-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; cursor: pointer;
+    font-size: 0.75rem; transition: background 0.15s;
+  }
+  .layer-item:hover { background: #1c2129; }
+  .layer-item input[type="checkbox"] {
+    accent-color: #3fb950; width: 16px; height: 16px; cursor: pointer;
+  }
+  .layer-item .layer-icon { font-size: 1rem; width: 20px; text-align: center; }
+  .layer-item .layer-label { flex: 1; }
+  .layer-item .layer-desc { font-size: 0.6rem; color: #8b949e; }
+
+  /* County Status */
+  #county-status {
+    position: absolute; top: 10px; left: 10px; z-index: 1000;
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; padding: 10px 14px;
+    min-width: 200px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: none;
+  }
+  #county-status h3 { color: #3fb950; font-size: 0.7rem; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  #county-status table { width: 100%; font-size: 0.65rem; border-collapse: collapse; }
+  #county-status table tr { border-bottom: 1px solid #21262d; }
+  #county-status table tr:last-child { border-bottom: none; }
+  #county-status table td { padding: 4px 0; }
+  #county-status table td:first-child { color: #c9d1d9; }
+  #county-status table td:last-child { text-align: right; }
+  #county-status table .status-alert { color: #f85149; font-weight: bold; }
+  #county-status table .status-clear { color: #3fb950; font-weight: bold; }
+  #county-status table .status-warn { color: #d29922; font-weight: bold; }
+
+  /* Active Warnings Box */
+  #warnings-box {
+    position: absolute; bottom: 10px; left: 10px; z-index: 1000;
+    background: #161b22; border: 1px solid #f85149;
+    border-radius: 8px; padding: 10px 14px;
+    max-width: 320px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: none;
+  }
+  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; }
+  .warning-item {
+    background: #0d1117; border-left: 3px solid #f85149;
+    padding: 6px 10px; margin-bottom: 4px; border-radius: 0 4px 4px 0;
+    font-size: 0.65rem;
+  }
+  .warning-item.winter { border-left-color: #58a6ff; }
+  .warning-item .w-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.6rem; }
+  .warning-item .w-county { color: #8b949e; margin-top: 2px; }
+  .warning-item .w-expire { color: #6e7681; font-size: 0.55rem; margin-top: 1px; }
+
+  /* All Clear */
+  #all-clear {
+    position: absolute; bottom: 10px; left: 10px; z-index: 1000;
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; padding: 10px 14px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: none;
+  }
+  #all-clear h3 { color: #3fb950; font-size: 0.8rem; margin-bottom: 3px; }
+  #all-clear p { color: #8b949e; font-size: 0.6rem; }
+
+  /* Loading */
+  #loading { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0d1117; display: flex; align-items: center; justify-content: center; z-index: 2000; }
+  #loading .spinner { width: 40px; height: 40px; border: 4px solid #21262d; border-top-color: #3fb950; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Legend */
+  #legend {
+    position: absolute; bottom: 10px; right: 10px; z-index: 1000;
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; padding: 10px;
+    font-size: 0.6rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: none;
+  }
+  #legend h4 { color: #8b949e; margin-bottom: 6px; font-size: 0.65rem; }
+  .legend-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .legend-color { width: 16px; height: 10px; border-radius: 2px; }
+
+  /* Popup */
+  .leaflet-popup-content { color: #0d1117; font-size: 0.75rem; }
+  .leaflet-popup-content strong { color: #f0883e; }
+  .leaflet-popup-content .popup-type { font-size: 0.6rem; color: #f85149; font-weight: bold; text-transform: uppercase; }
+  .leaflet-popup-content .popup-county { font-size: 0.65rem; color: #555; margin-top: 3px; }
+
+  @media (max-width: 600px) {
+    #header { padding: 6px 10px; }
+    #header h1 { font-size: 0.8rem; }
+    #county-status { top: 42px; left: 5px; min-width: 160px; padding: 8px 10px; }
+    #layer-panel { top: 5px; right: 5px; }
+    #layer-list { min-width: 200px; }
+    #warnings-box { max-width: 260px; bottom: 5px; left: 5px; }
+    #legend { bottom: 5px; right: 5px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<div id="header">
+  <h1>🌦 Ohio Weather Radar Monitor</h1>
+  <div id="status-bar">
+    <span id="alert-count"></span>
+    <span id="last-update"></span>
+    <span><span class="dot" id="status-dot"></span><span id="status-text">Initializing...</span></span>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<!-- Layer Toggle -->
+<div id="layer-panel">
+  <button id="layer-toggle-btn">📡 Layers ▾</button>
+  <div id="layer-list">
+    <label class="layer-item" id="layer-item-reflectivity">
+      <input type="checkbox" id="toggle-reflectivity">
+      <span class="layer-icon">🌧️</span>
+      <div>
+        <div class="layer-label">Radar Reflectivity</div>
+        <div class="layer-desc">Precipitation intensity (dBZ)</div>
+      </div>
+    </label>
+    <label class="layer-item" id="layer-item-velocity">
+      <input type="checkbox" id="toggle-velocity">
+      <span class="layer-icon">🌀</span>
+      <div>
+        <div class="layer-label">Radar Velocity</div>
+        <div class="layer-desc">Wind toward/away from radar</div>
+      </div>
+    </label>
+    <label class="layer-item" id="layer-item-precip-type">
+      <input type="checkbox" id="toggle-precip-type">
+      <span class="layer-icon">🌨️</span>
+      <div>
+        <div class="layer-label">Precipitation Type</div>
+        <div class="layer-desc">Rain, snow, mixed, hail</div>
+      </div>
+    </label>
+    <label class="layer-item" id="layer-item-warnings">
+      <input type="checkbox" id="toggle-warnings">
+      <span class="layer-icon">⚠️</span>
+      <div>
+        <div class="layer-label">Active Warnings</div>
+        <div class="layer-desc">Tornado, severe storm, winter</div>
+      </div>
+    </label>
+  </div>
+</div>
+
+<!-- County Status -->
+<div id="county-status">
+  <h3>County Status</h3>
+  <table>
+    <tr><td>Ottawa (OH)</td><td id="status-OHZ006">Checking...</td></tr>
+    <tr><td>Montgomery (OH)</td><td id="status-OHZ055">Checking...</td></tr>
+    <tr><td>Warren (OH)</td><td id="status-OHZ069">Checking...</td></tr>
+    <tr><td>Butler (OH)</td><td id="status-OHZ057">Checking...</td></tr>
+    <tr><td>Hamilton (OH)</td><td id="status-OHZ061">Checking...</td></tr>
+    <tr><td>Clermont (OH)</td><td id="status-OHZ077">Checking...</td></tr>
+  </table>
+</div>
+
+<!-- Active Warnings List -->
+<div id="warnings-box">
+  <h3>⚠ Active Warnings</h3>
+  <div id="warnings-list"></div>
+</div>
+
+<!-- All Clear -->
+<div id="all-clear">
+  <h3>☀ No Active Warnings</h3>
+  <p>No Ohio-relevant alerts for your counties.</p>
+</div>
+
+<!-- Legend (shown when radar layers active) -->
+<div id="legend">
+  <h4 id="legend-title">Legend</h4>
+  <div id="legend-content"></div>
+</div>
+
+<script>
+// ─── CONFIG ────────────────────────────────────────────────
+const ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
+const COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
+const OHIO_COUNTY_KEYWORDS = ['ottawa','montgomery','warren','butler','hamilton','clermont'];
+
+// Ohio-relevant alert event types
+const OHIO_ALERT_TYPES = [
+  'Tornado Warning',
+  'Severe Thunderstorm Warning',
+  'Flash Flood Warning',
+  'Flood Warning',
+  'Winter Storm Warning',
+  'Winter Weather Advisory',
+  'Blizzard Warning',
+  'Winter Storm Watch'
+];
+
+// ─── STATE ─────────────────────────────────────────────────
+let map, radarReflectivityLayer, radarVelocityLayer, radarPrecipLayer, warningsLayer;
+let activeAlerts = [];
+
+// ─── MAP INIT ──────────────────────────────────────────────
+function initMap() {
+  map = L.map('map', {zoomControl: true, attributionControl: true});
+
+  // Base map — CartoDB Dark (fits the theme better)
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+    maxZoom: 19
+  }).addTo(map);
+
+  // ── Radar Layers ──
+  radarReflectivityLayer = L.tileLayer(
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n08-900913/{z}/{x}/{y}.png',
+    {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
+  );
+
+  radarVelocityLayer = L.tileLayer(
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png',
+    {opacity: 0.7, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
+  );
+
+  radarPrecipLayer = L.tileLayer(
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-nAq-900913/{z}/{x}/{y}.png',
+    {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
+  );
+
+  // Warnings layer (GeoJSON)
+  warningsLayer = L.layerGroup().addTo(map);
+
+  map.setView([39.85, -83.1], 7);
+
+  // ── Toggle handlers ──
+  document.getElementById('toggle-reflectivity').addEventListener('change', function() {
+    if (this.checked) {
+      map.addLayer(radarReflectivityLayer);
+      updateLegend('reflectivity');
+    } else {
+      map.removeLayer(radarReflectivityLayer);
+      hideLegend();
+    }
+  });
+
+  document.getElementById('toggle-velocity').addEventListener('change', function() {
+    if (this.checked) {
+      map.addLayer(radarVelocityLayer);
+      updateLegend('velocity');
+    } else {
+      map.removeLayer(radarVelocityLayer);
+      hideLegend();
+    }
+  });
+
+  document.getElementById('toggle-precip-type').addEventListener('change', function() {
+    if (this.checked) {
+      map.addLayer(radarPrecipLayer);
+      updateLegend('precip-type');
+    } else {
+      map.removeLayer(radarPrecipLayer);
+      hideLegend();
+    }
+  });
+
+  document.getElementById('toggle-warnings').addEventListener('change', function() {
+    if (this.checked) {
+      map.addLayer(warningsLayer);
+    } else {
+      map.removeLayer(warningsLayer);
+      document.getElementById('warnings-box').style.display = 'none';
+    }
+  });
+
+  // Layer panel toggle
+  const panelBtn = document.getElementById('layer-toggle-btn');
+  const layerList = document.getElementById('layer-list');
+  panelBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    layerList.classList.toggle('open');
+    this.textContent = layerList.classList.contains('open') ? '📡 Layers ▴' : '📡 Layers ▾';
+  });
+  document.addEventListener('click', function(e) {
+    if (!document.getElementById('layer-panel').contains(e.target)) {
+      layerList.classList.remove('open');
+      panelBtn.textContent = '📡 Layers ▾';
+    }
+  });
+}
+
+// ─── LEGEND ────────────────────────────────────────────────
+function updateLegend(type) {
+  const legend = document.getElementById('legend');
+  const title = document.getElementById('legend-title');
+  const content = document.getElementById('legend-content');
+
+  let html = '';
+  if (type === 'reflectivity') {
+    title.textContent = '🌧️ Reflectivity (dBZ)';
+    html = `
+      <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> Moderate (35-50)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#fd9500"></div> Heavy (50-60)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (60+)</div>
+    `;
+  } else if (type === 'velocity') {
+    title.textContent = '🌀 Velocity (m/s)';
+    html = `
+      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Toward radar</div>
+      <div class="legend-row"><div class="legend-color" style="background:#ff0000"></div> Away from radar</div>
+      <div class="legend-row" style="color:#f85149;font-weight:bold;margin-top:4px">Red+Green adjacent = rotation!</div>
+    `;
+  } else if (type === 'precip-type') {
+    title.textContent = '🌨️ Precipitation Type';
+    html = `
+      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Rain</div>
+      <div class="legend-row"><div class="legend-color" style="background:#ffffff"></div> Snow</div>
+      <div class="legend-row"><div class="legend-color" style="background:#8b949e"></div> Mixed</div>
+      <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Hail</div>
+    `;
+  }
+  content.innerHTML = html;
+  legend.style.display = 'block';
+}
+
+function hideLegend() {
+  // Check if any radar is still active
+  const anyRadar = radarReflectivityLayer._map || radarVelocityLayer._map || radarPrecipLayer._map;
+  if (!anyRadar) {
+    document.getElementById('legend').style.display = 'none';
+  }
+}
+
+// ─── DATA FETCHING ─────────────────────────────────────────
+async function safeFetch(url) {
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(url, {signal: controller.signal});
+    clearTimeout(t);
+    if (res.ok) return await res.json();
+  } catch (e) { console.log('Direct failed, trying proxies...'); }
+
+  const proxies = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+    'https://corsproxy.io/?' + encodeURIComponent(url)
+  ];
+  for (const proxyUrl of proxies) {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(proxyUrl, {signal: controller.signal});
+      clearTimeout(t);
+      if (res.ok) {
+        const text = await res.text();
+        return JSON.parse(text);
+      }
+    } catch (e) { /* skip */ }
+  }
+  return null;
+}
+
+// ─── ALERT FILTERING ───────────────────────────────────────
+function isOhioAlert(alert) {
+  const areaDesc = (alert.properties.areaDesc || '').toLowerCase();
+  return OHIO_COUNTY_KEYWORDS.some(kw => areaDesc.includes(kw));
+}
+
+function isRelevantAlert(alert) {
+  const event = (alert.properties.event || '');
+  return OHIO_ALERT_TYPES.some(type => event.includes(type));
+}
+
+function getAlertZone(alert) {
+  const p = alert.properties;
+  if (p.geocode && p.geocode.ZONE) return p.geocode.ZONE;
+  if (p.parameters && p.parameters.ZONECODE) {
+    const z = p.parameters.ZONECODE;
+    if (Array.isArray(z) && z[0]) return z[0];
+    if (typeof z === 'string') return z;
+  }
+  if (p.affects && Array.isArray(p.affects) && p.affects[0]) return p.affects[0];
+  return 'Unknown';
+}
+
+// ─── FETCH ALERTS ──────────────────────────────────────────
+function fetchAlerts() {
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  statusDot.className = 'dot';
+  statusText.textContent = 'Checking...';
+
+  const promises = ZONES.map(zone =>
+    safeFetch('https://api.weather.gov/alerts/active.json?zone=' + zone)
+      .then(data => {
+        if (!data || !data.features) return [];
+        return data.features.filter(alert => {
+          if (!isOhioAlert(alert)) return false;
+          return isRelevantAlert(alert);
+        });
+      })
+      .catch(err => {
+        console.warn('Zone ' + zone + ' failed:', err.message);
+        return [];
+      })
+  );
+
+  Promise.all(promises).then(results => {
+    activeAlerts = results.flat().filter(Boolean);
+
+    // Update county status
+    updateCountyStatus();
+
+    // Update warnings display
+    updateWarningsDisplay();
+
+    if (activeAlerts.length === 0) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('all-clear').style.display = 'block';
+      document.getElementById('alert-count').textContent = '';
+      statusDot.className = 'dot live';
+      statusText.textContent = 'All Clear';
+      return;
+    }
+
+    document.getElementById('all-clear').style.display = 'none';
+    statusDot.className = 'dot live';
+    statusText.textContent = 'Live';
+    document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    document.getElementById('alert-count').textContent = activeAlerts.length + ' Warning' + (activeAlerts.length > 1 ? 's' : '');
+  }).catch(err => {
+    console.error('Fetch error:', err);
+    statusDot.className = 'dot error';
+    statusText.textContent = 'Error';
+    document.getElementById('loading').style.display = 'none';
+  });
+}
+
+// ─── COUNTY STATUS ─────────────────────────────────────────
+function updateCountyStatus() {
+  ZONES.forEach(zone => {
+    const el = document.getElementById('status-' + zone);
+    if (el) {
+      el.textContent = 'Clear';
+      el.className = 'status-clear';
+    }
+  });
+
+  activeAlerts.forEach(alert => {
+    const zone = getAlertZone(alert);
+    if (COUNTY_NAMES[zone]) {
+      const el = document.getElementById('status-' + zone);
+      if (el) {
+        const sev = (alert.properties.severity || '').toLowerCase();
+        if (sev.includes('warning')) {
+          el.textContent = 'Warning';
+          el.className = 'status-alert';
+        } else {
+          el.textContent = 'Watch/Advisory';
+          el.className = 'status-warn';
+        }
+      }
+    }
+  });
+
+  document.getElementById('county-status').style.display = 'block';
+}
+
+// ─── WARNINGS DISPLAY ──────────────────────────────────────
+function updateWarningsDisplay() {
+  const warningsList = document.getElementById('warnings-list');
+  warningsList.innerHTML = '';
+
+  activeAlerts.forEach(alert => {
+    const props = alert.properties;
+    const zone = getAlertZone(alert);
+    const county = COUNTY_NAMES[zone] || zone;
+    const event = props.event || 'Warning';
+    const severity = props.severity || '';
+    const info = props.information && props.information[0] ? props.information[0] : {};
+
+    // Check if it's a winter event
+    const isWinter = event.toLowerCase().includes('winter') || event.toLowerCase().includes('blizzard');
+
+    const item = document.createElement('div');
+    item.className = 'warning-item' + (isWinter ? ' winter' : '');
+    item.innerHTML = `
+      <div class="w-type">${event}</div>
+      <div class="w-county">${county}, OH</div>
+      ${info.expires ? '<div class="w-expire">Expires: ' + new Date(info.expires).toLocaleString() + '</div>' : ''}
+    `;
+
+    // Click to zoom to alert
+    item.addEventListener('click', () => {
+      if (alert.geometry) {
+        map.addLayer(warningsLayer);
+        document.getElementById('toggle-warnings').checked = true;
+        const bounds = L.geoJSON(alert.geometry).getBounds();
+        if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
+      }
+    });
+    item.style.cursor = 'pointer';
+
+    warningsList.appendChild(item);
+  });
+
+  document.getElementById('warnings-box').style.display = 'block';
+}
+
+// ─── INIT ──────────────────────────────────────────────────
+initMap();
+fetchAlerts();
+setInterval(fetchAlerts, 60000);
+</script>
+</body>
+</html>
