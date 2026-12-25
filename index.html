@@ -80,16 +80,23 @@
   #county-status table .status-clear { color: #3fb950; font-weight: bold; }
   #county-status table .status-warn { color: #d29922; font-weight: bold; }
 
-  /* Active Warnings Box */
+  /* Active Warnings Box — scrollable */
   #warnings-box {
     position: absolute; bottom: 10px; left: 10px; z-index: 1000;
     background: #161b22; border: 1px solid #f85149;
     border-radius: 8px; padding: 10px 14px;
     max-width: 320px;
+    max-height: 45vh;
+    overflow-y: auto;
     box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     display: none;
   }
-  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; }
+  #warnings-box::-webkit-scrollbar { width: 6px; }
+  #warnings-box::-webkit-scrollbar-track { background: #0d1117; border-radius: 3px; }
+  #warnings-box::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+  #warnings-box::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
+  #warnings-box h3 { color: #f85149; font-size: 0.75rem; margin-bottom: 6px; position: sticky; top: 0; background: #161b22; padding-bottom: 4px; }
+  #warnings-list { padding-bottom: 4px; }
   .warning-item {
     background: #0d1117; border-left: 3px solid #f85149;
     padding: 6px 10px; margin-bottom: 4px; border-radius: 0 4px 4px 0;
@@ -119,11 +126,22 @@
   .legend-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
   .legend-color { width: 16px; height: 10px; border-radius: 2px; }
 
-  /* Popup */
-  .leaflet-popup-content { color: #0d1117; font-size: 0.75rem; }
-  .leaflet-popup-content strong { color: #f0883e; }
-  .leaflet-popup-content .popup-type { font-size: 0.6rem; color: #f85149; font-weight: bold; text-transform: uppercase; }
-  .leaflet-popup-content .popup-county { font-size: 0.65rem; color: #555; margin-top: 3px; }
+  /* Custom hover box for map polygons */
+  #hover-box {
+    position: absolute; z-index: 2000;
+    background: #161b22; border: 1px solid #f85149;
+    border-radius: 8px; padding: 10px 14px;
+    max-width: 300px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    display: none;
+    pointer-events: none;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+  #hover-box .hb-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.65rem; }
+  #hover-box .hb-county { color: #c9d1d9; margin-top: 3px; font-size: 0.7rem; }
+  #hover-box .hb-sev { color: #8b949e; font-size: 0.6rem; margin-top: 2px; }
+  #hover-box .hb-msg { color: #6e7681; font-size: 0.6rem; margin-top: 4px; font-style: italic; }
 
   @media (max-width: 600px) {
     #header { padding: 6px 10px; }
@@ -133,6 +151,7 @@
     #layer-list { min-width: 200px; }
     #warnings-box { max-width: 260px; bottom: 5px; left: 5px; }
     #legend { bottom: 5px; right: 5px; }
+    #hover-box { max-width: 220px; }
   }
 </style>
 </head>
@@ -150,6 +169,14 @@
 </div>
 
 <div id="map"></div>
+
+<!-- Hover Box for map polygons -->
+<div id="hover-box">
+  <div class="hb-type" id="hb-type"></div>
+  <div class="hb-county" id="hb-county"></div>
+  <div class="hb-sev" id="hb-sev"></div>
+  <div class="hb-msg" id="hb-msg"></div>
+</div>
 
 <!-- Layer Toggle -->
 <div id="layer-panel">
@@ -203,7 +230,7 @@
   </table>
 </div>
 
-<!-- Active Warnings List -->
+<!-- Active Warnings List (scrollable) -->
 <div id="warnings-box">
   <h3>⚠ Active Warnings</h3>
   <div id="warnings-list"></div>
@@ -219,9 +246,7 @@
 // ─── CONFIG ────────────────────────────────────────────────
 const OHIO_ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
 const OHIO_COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
-const OHIO_COUNTY_KEYWORDS = ['ottawa','montgomery','warren','butler','hamilton','clermont'];
 
-// Ohio-relevant alert event types
 const OHIO_ALERT_TYPES = [
   'Tornado Warning',
   'Severe Thunderstorm Warning',
@@ -243,18 +268,17 @@ const OHIO_ALERT_TYPES = [
 let map, radarCompositeLayer, radarVelocityLayer, radarEchoTopsLayer, warningsLayer;
 let allActiveAlerts = [];
 let filteredAlerts = [];
+let hoveredLayer = null;
 
 // ─── MAP INIT ──────────────────────────────────────────────
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
 
-  // Base map — OpenStreetMap (free, no API key needed)
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19
   }).addTo(map);
 
-  // ── Radar Layers (IEM Tile Map Services) ──
   radarCompositeLayer = L.tileLayer(
     'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
@@ -270,7 +294,6 @@ function initMap() {
     {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
-  // Warnings layer (GeoJSON)
   warningsLayer = L.layerGroup().addTo(map);
 
   map.setView([39.85, -83.1], 7);
@@ -309,10 +332,11 @@ function initMap() {
   document.getElementById('toggle-warnings').addEventListener('change', function() {
     if (this.checked) {
       map.addLayer(warningsLayer);
-      updateWarningsList(filteredAlerts);
+      filterByViewport();
     } else {
       map.removeLayer(warningsLayer);
       document.getElementById('warnings-box').style.display = 'none';
+      hideHoverBox();
     }
   });
 
@@ -331,7 +355,7 @@ function initMap() {
     }
   });
 
-  // ── Viewport-based filtering on map move/zoom ──
+  // Viewport-based filtering
   map.on('moveend move zoom end', function() {
     if (document.getElementById('toggle-warnings').checked) {
       filterByViewport();
@@ -381,6 +405,60 @@ function hideLegend() {
   }
 }
 
+// ─── HOVER BOX ─────────────────────────────────────────────
+const hoverBox = document.getElementById('hover-box');
+const hbType = document.getElementById('hb-type');
+const hbCounty = document.getElementById('hb-county');
+const hbSev = document.getElementById('hb-sev');
+const hbMsg = document.getElementById('hb-msg');
+
+function showHoverBox(alert, latlng) {
+  const props = alert.properties;
+  const event = props.event || 'Alert';
+  const areaDesc = props.areaDesc || 'Unknown';
+  const sev = props.severity || '';
+  const urgency = props.urgency || '';
+
+  // Clean description text
+  let msg = '';
+  if (props.description) {
+    msg = props.description.replace(/<[^>]*>/g, '').trim();
+    if (msg.length > 150) msg = msg.substring(0, 150) + '...';
+  }
+
+  hbType.textContent = event;
+  hbCounty.textContent = areaDesc;
+  hbSev.textContent = [sev, urgency].filter(Boolean).join(' / ');
+  hbMsg.textContent = msg || '';
+
+  // Show the box
+  hoverBox.style.display = 'block';
+
+  // Position it near the mouse/pointer, but keep on screen
+  const mapContainer = map.getContainer();
+  const point = map.latLngToContainerPoint(latlng);
+  let left = point.x + 15;
+  let top = point.y - 10;
+
+  // Keep box on screen
+  const boxRect = hoverBox.getBoundingClientRect();
+  const mapRect = mapContainer.getBoundingClientRect();
+  if (left + boxRect.width > mapRect.right) {
+    left = point.x - boxRect.width - 15;
+  }
+  if (top + boxRect.height > mapRect.bottom) {
+    top = mapRect.bottom - boxRect.height - 10;
+  }
+  if (top < mapRect.top) top = mapRect.top + 10;
+
+  hoverBox.style.left = left + 'px';
+  hoverBox.style.top = top + 'px';
+}
+
+function hideHoverBox() {
+  hoverBox.style.display = 'none';
+}
+
 // ─── DATA FETCHING ─────────────────────────────────────────
 async function safeFetch(url) {
   try {
@@ -410,40 +488,63 @@ async function safeFetch(url) {
   return null;
 }
 
-// ─── GEOJSON CONVERSION ────────────────────────────────────
-function geojsonToLayer(alert) {
+// ─── GEOJSON LAYER WITH HOVER ──────────────────────────────
+function createWarningLayer(alert) {
   const props = alert.properties;
   const geom = alert.geometry;
 
-  // Build popup content
-  const areaDesc = props.areaDesc || 'Unknown Area';
-  const sev = props.severity || '';
-  const urgency = props.urgency || '';
-  const msg = props.description ? props.description.replace(/<[^>]*>/g, '').substring(0, 200) : '';
+  const sev = (props.severity || '').toLowerCase();
+  let color = '#8b949e';
+  if (sev.includes('warning')) color = '#f85149';
+  else if (sev.includes('watch')) color = '#f0883e';
+  else if (sev.includes('advisory') || sev.includes('statement')) color = '#d29922';
 
-  const popupContent = `
-    <div class="popup-type">${props.event || 'Alert'}</div>
-    <strong>${areaDesc}</strong>
-    ${sev ? '<br>Severity: ' + sev : ''}
-    ${urgency ? ' / Urgency: ' + urgency : ''}
-    ${msg ? '<br>' + msg : ''}
-  `;
-
-  const layer = L.geoJSON(geom, {
-    style: function() {
-      // Color by severity
-      const sev = (props.severity || '').toLowerCase();
-      if (sev.includes('warning')) return {color: '#f85149', fillColor: '#f85149', fillOpacity: 0.25, weight: 2};
-      if (sev.includes('watch')) return {color: '#f0883e', fillColor: '#f0883e', fillOpacity: 0.2, weight: 2};
-      if (sev.includes('advisory') || sev.includes('statement')) return {color: '#d29922', fillColor: '#d29922', fillOpacity: 0.2, weight: 2};
-      return {color: '#8b949e', fillColor: '#8b949e', fillOpacity: 0.15, weight: 2};
+  const options = {
+    style: {
+      color: color,
+      fillColor: color,
+      fillOpacity: 0.2,
+      weight: 2
     },
-    popupContent: popupContent,
-    pointToLayer: function(geom, latlng) {
-      return L.circleMarker(latlng, {
-        radius: 6, fillColor: '#f85149', color: '#f85149', fillOpacity: 0.5, weight: 1
-      });
+    highlightStyle: {
+      weight: 4,
+      fillOpacity: 0.35
     }
+  };
+
+  const layer = L.geoJSON(geom, options);
+
+  // Mouse events on polygon features
+  layer.eachLayer(function(featureLayer) {
+    featureLayer.on('mouseover', function(e) {
+      hoveredLayer = featureLayer;
+      featureLayer.setStyle({ weight: 4, fillOpacity: 0.35 });
+      // Get the latlng from the event
+      let latlng;
+      if (e.target && e.target.getLatLng) {
+        latlng = e.target.getLatLng();
+      } else if (e.latlng) {
+        latlng = e.latlng;
+      } else {
+        latlng = map.getCenter();
+      }
+      showHoverBox(alert, latlng);
+    });
+
+    featureLayer.on('mouseout', function(e) {
+      if (hoveredLayer === featureLayer) {
+        hoveredLayer = null;
+        featureLayer.setStyle(options.style);
+      }
+      hideHoverBox();
+    });
+
+    featureLayer.on('click', function(e) {
+      map.addLayer(warningsLayer);
+      document.getElementById('toggle-warnings').checked = true;
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
+    });
   });
 
   return layer;
@@ -466,15 +567,10 @@ function fetchAllAlerts() {
         return;
       }
 
-      // Filter to only OHIO-relevant alert types
       allActiveAlerts = data.features.filter(alert => isRelevantAlert(alert));
-
       console.log('Total OHIO-relevant alerts nationwide:', allActiveAlerts.length);
 
-      // Update Ohio county status
       updateOhioCountyStatus();
-
-      // Filter by current viewport
       filterByViewport();
 
       document.getElementById('loading').style.display = 'none';
@@ -495,32 +591,23 @@ function fetchAllAlerts() {
 function filterByViewport() {
   const bounds = map.getBounds();
 
-  // Filter alerts that intersect the current viewport
   filteredAlerts = allActiveAlerts.filter(alert => {
     const geom = alert.geometry;
     if (!geom) return false;
-
-    // Convert GeoJSON geometry to Leaflet layer to get bounds
     const layer = L.geoJSON(geom);
     const alertBounds = layer.getBounds();
-
     if (!alertBounds.isValid()) return false;
-
-    // Check if alert geometry intersects viewport
     return bounds.intersects(alertBounds);
   });
 
-  // Update GeoJSON layer on map
+  // Clear and rebuild GeoJSON layer
   warningsLayer.clearLayers();
   filteredAlerts.forEach(alert => {
-    const layer = geojsonToLayer(alert);
+    const layer = createWarningLayer(alert);
     layer.eachLayer(l => warningsLayer.addLayer(l));
   });
 
-  // Update warnings list
   updateWarningsList(filteredAlerts);
-
-  // Update alert count
   document.getElementById('alert-count').textContent = filteredAlerts.length + ' visible';
 }
 
@@ -544,7 +631,6 @@ function getAlertZone(alert) {
 
 // ─── OHIO COUNTY STATUS ────────────────────────────────────
 function updateOhioCountyStatus() {
-  // Reset all to Clear
   OHIO_ZONES.forEach(zone => {
     const el = document.getElementById('status-' + zone);
     if (el) {
@@ -553,7 +639,6 @@ function updateOhioCountyStatus() {
     }
   });
 
-  // Check all active alerts for Ohio zones
   allActiveAlerts.forEach(alert => {
     const zone = getAlertZone(alert);
     if (OHIO_COUNTY_NAMES[zone]) {
@@ -572,17 +657,18 @@ function updateOhioCountyStatus() {
   });
 }
 
-// ─── WARNINGS LIST ─────────────────────────────────────────
+// ─── WARNINGS LIST (scrollable) ────────────────────────────
 function updateWarningsList(alerts) {
+  const warningsBox = document.getElementById('warnings-box');
   const warningsList = document.getElementById('warnings-list');
   warningsList.innerHTML = '';
 
   if (alerts.length === 0) {
-    document.getElementById('warnings-box').style.display = 'none';
+    warningsBox.style.display = 'none';
     return;
   }
 
-  document.getElementById('warnings-box').style.display = 'block';
+  warningsBox.style.display = 'block';
 
   alerts.forEach(alert => {
     const props = alert.properties;
@@ -604,25 +690,8 @@ function updateWarningsList(alerts) {
     `;
 
     item.addEventListener('click', () => {
-      // Zoom to alert
+      map.addLayer(warningsLayer);
+      document.getElementById('toggle-warnings').checked = true;
       const layer = L.geoJSON(alert.geometry);
       const bounds = layer.getBounds();
-      if (bounds.isValid()) {
-        map.addLayer(warningsLayer);
-        document.getElementById('toggle-warnings').checked = true;
-        map.fitBounds(bounds, {padding: [50, 50]});
-      }
-    });
-    item.style.cursor = 'pointer';
-
-    warningsList.appendChild(item);
-  });
-}
-
-// ─── INIT ──────────────────────────────────────────────────
-initMap();
-fetchAllAlerts();
-setInterval(fetchAllAlerts, 60000);
-</script>
-</body>
-</html>
+      if (bounds.isValid()) map.fitBounds(bounds, {padding: [50, 50]});
