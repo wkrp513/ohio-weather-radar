@@ -74,7 +74,7 @@
   <button id="layer-toggle-btn">📡 Layers ▾</button>
   <div id="layer-list">
     <label class="layer-item"><input type="checkbox" id="toggle-composite"><span class="layer-icon">🌧️</span><div><div class="layer-label">Radar Composite</div><div class="layer-desc">Precipitation intensity (dBZ)</div></div></label>
-    <label class="layer-item"><input type="checkbox" id="toggle-velocity"><span class="layer-icon">🌀</span><div><div class="layer-label">Radar Velocity</div><div class="layer-desc">Wind toward/away from radar</div></div></label>
+    <label class="layer-item"><input type="checkbox" id="toggle-hrrr"><span class="layer-icon">🔮</span><div><div class="layer-label">HRRR Forecast</div><div class="layer-desc">Reflectivity forecast model</div></div></label>
     <label class="layer-item"><input type="checkbox" id="toggle-echo-tops"><span class="layer-icon">⛰️</span><div><div class="layer-label">Echo Tops</div><div class="layer-desc">Storm height / intensity</div></div></label>
     <label class="layer-item"><input type="checkbox" id="toggle-warnings"><span class="layer-icon">⚠️</span><div><div class="layer-label">Active Warnings</div><div class="layer-desc">All US alerts (map-based)</div></div></label>
   </div>
@@ -95,19 +95,18 @@
 const OHIO_ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
 const OHIO_COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
 const OHIO_ALERT_TYPES = ['Tornado Warning','Severe Thunderstorm Warning','Flash Flood Warning','Flood Warning','Winter Storm Warning','Winter Weather Advisory','Winter Storm Watch','Blizzard Warning','Flood Advisory','Flash Flood Advisory','Tornado Watch','Severe Thunderstorm Watch','Flash Flood Watch','Flood Watch'];
-let map, radarCompositeLayer, radarVelocityLayer, radarEchoTopsLayer, warningsLayer;
+let map, radarCompositeLayer, hrrrLayer, radarEchoTopsLayer, warningsLayer;
 let allActiveAlerts = [], filteredAlerts = [];
 
 function initMap() {
   map = L.map('map', {zoomControl: true, attributionControl: true});
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap', maxZoom: 19}).addTo(map);
 
-  // Composite: use /cache/ endpoint with -900913 suffix for consistency (fresh data)
+  // Composite: /cache/ endpoint with -900913 suffix
   radarCompositeLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
 
-  // Velocity: use base reflectivity (N0B) instead of N0R — N0B has the same color scale
-  // as the composite (green/yellow/red) so velocity overlays correctly with color
-  radarVelocityLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png', {opacity: 0.5, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
+  // HRRR Reflectivity Forecast: uses -900913 suffix, same projection as map
+  hrrrLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr-refd-900913/{z}/{x}/{y}.png', {opacity: 0.6, zIndex: 99, attribution: 'Model: <a href="https://mesonet.agron.iastate.edu/">IEM/HRRR</a>'});
 
   // Echo Tops: uses -900913 projection suffix
   radarEchoTopsLayer = L.tileLayer('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png', {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'});
@@ -116,7 +115,7 @@ function initMap() {
   map.setView([39.85, -83.1], 7);
 
   document.getElementById('toggle-composite').addEventListener('change', function() { this.checked ? map.addLayer(radarCompositeLayer) : map.removeLayer(radarCompositeLayer); this.checked ? updateLegend('composite') : hideLegend(); });
-  document.getElementById('toggle-velocity').addEventListener('change', function() { this.checked ? map.addLayer(radarVelocityLayer) : map.removeLayer(radarVelocityLayer); this.checked ? updateLegend('velocity') : hideLegend(); });
+  document.getElementById('toggle-hrrr').addEventListener('change', function() { this.checked ? map.addLayer(hrrrLayer) : map.removeLayer(hrrrLayer); this.checked ? updateLegend('hrrr') : hideLegend(); });
   document.getElementById('toggle-echo-tops').addEventListener('change', function() { this.checked ? map.addLayer(radarEchoTopsLayer) : map.removeLayer(radarEchoTopsLayer); this.checked ? updateLegend('echo-tops') : hideLegend(); });
   document.getElementById('toggle-warnings').addEventListener('change', function() { this.checked ? (map.addLayer(warningsLayer), filterByViewport()) : (map.removeLayer(warningsLayer), hideHoverBox()); });
 
@@ -133,13 +132,13 @@ function updateLegend(type) {
   const content = document.getElementById('legend-content');
   let html = '';
   if (type === 'composite') { title.textContent = '🌧️ Reflectivity (dBZ)'; html = '<div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div><div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> Moderate (35-50)</div><div class="legend-row"><div class="legend-color" style="background:#fd9500"></div> Heavy (50-60)</div><div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (60+)</div>'; }
-  else if (type === 'velocity') { title.textContent = '🌀 Velocity (m/s)'; html = '<div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Toward</div><div class="legend-row"><div class="legend-color" style="background:#ff0000"></div> Away</div>'; }
+  else if (type === 'hrrr') { title.textContent = '🔮 HRRR Forecast (dBZ)'; html = '<div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Light (20-35)</div><div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> Moderate (35-50)</div><div class="legend-row"><div class="legend-color" style="background:#fd9500"></div> Heavy (50-60)</div><div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (60+)</div>'; }
   else if (type === 'echo-tops') { title.textContent = '⛰️ Echo Tops (ft MSL)'; html = '<div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low</div><div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Mod</div><div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> High</div><div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme</div>'; }
   content.innerHTML = html;
   legend.style.display = 'block';
 }
 
-function hideLegend() { if (!radarCompositeLayer._map && !radarVelocityLayer._map && !radarEchoTopsLayer._map) { document.getElementById('legend').style.display = 'none'; } }
+function hideLegend() { if (!radarCompositeLayer._map && !hrrrLayer._map && !radarEchoTopsLayer._map) { document.getElementById('legend').style.display = 'none'; } }
 
 const hoverBox = document.getElementById('hover-box');
 const hbType = document.getElementById('hb-type');
