@@ -97,6 +97,7 @@
     font-size: 0.65rem;
   }
   .warning-item.winter { border-left-color: #58a6ff; }
+  .warning-item.flood { border-left-color: #1ca0e8; }
   .warning-item .w-type { color: #f0883e; font-weight: bold; text-transform: uppercase; font-size: 0.6rem; }
   .warning-item .w-county { color: #8b949e; margin-top: 2px; }
   .warning-item .w-expire { color: #6e7681; font-size: 0.55rem; margin-top: 1px; }
@@ -196,7 +197,7 @@
       <span class="layer-icon">⚠️</span>
       <div>
         <div class="layer-label">Active Warnings</div>
-        <div class="layer-desc">Tornado, severe storm, winter</div>
+        <div class="layer-desc">Tornado, severe storm, winter, flood</div>
       </div>
     </label>
   </div>
@@ -239,7 +240,7 @@ const ZONES = ['OHZ006','OHZ055','OHZ069','OHZ057','OHZ061','OHZ077'];
 const COUNTY_NAMES = {'OHZ006':'Ottawa','OHZ055':'Montgomery','OHZ069':'Warren','OHZ057':'Butler','OHZ061':'Hamilton','OHZ077':'Clermont'};
 const OHIO_COUNTY_KEYWORDS = ['ottawa','montgomery','warren','butler','hamilton','clermont'];
 
-// Ohio-relevant alert event types
+// Ohio-relevant alert event types — expanded to catch all flood variants
 const OHIO_ALERT_TYPES = [
   'Tornado Warning',
   'Severe Thunderstorm Warning',
@@ -247,8 +248,14 @@ const OHIO_ALERT_TYPES = [
   'Flood Warning',
   'Winter Storm Warning',
   'Winter Weather Advisory',
+  'Winter Storm Watch',
   'Blizzard Warning',
-  'Winter Storm Watch'
+  'Flood Advisory',
+  'Flash Flood Advisory',
+  'Tornado Watch',
+  'Severe Thunderstorm Watch',
+  'Flash Flood Watch',
+  'Flood Watch'
 ];
 
 // ─── STATE ─────────────────────────────────────────────────
@@ -265,19 +272,23 @@ function initMap() {
     maxZoom: 19
   }).addTo(map);
 
-  // ── Radar Layers (all verified working TMS layers from IEM) ──
+  // ── Radar Layers (IEM Tile Map Services) ──
+  // Composite: /c/ endpoint works for nexrad-n0q (14-day cache)
   radarCompositeLayer = L.tileLayer(
     'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-n0q/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 100, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
+  // Velocity: uses /cache/ endpoint with -900913 projection suffix
   radarVelocityLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r/{z}/{x}/{y}.png',
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0r-900913/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 99, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
+  // Echo Tops: uses /cache/ endpoint with -900913 projection suffix
+  // Official IEM layer name: nexrad-eet-900913 [Strasis Systems tile provider docs]
   radarEchoTopsLayer = L.tileLayer(
-    'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0/nexrad-eet/{z}/{x}/{y}.png',
+    'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-eet-900913/{z}/{x}/{y}.png',
     {opacity: 0.7, zIndex: 98, attribution: 'Radar: <a href="https://mesonet.agron.iastate.edu/">IEM</a>'}
   );
 
@@ -367,7 +378,7 @@ function updateLegend(type) {
   } else if (type === 'echo-tops') {
     title.textContent = '⛰️ Echo Tops (ft MSL)';
     html = `
-      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low (< 15,000)</div>
+      <div class="legend-row"><div class="legend-color" style="background:#0040ff"></div> Low (&lt; 15,000)</div>
       <div class="legend-row"><div class="legend-color" style="background:#00e300"></div> Moderate (15-25K)</div>
       <div class="legend-row"><div class="legend-color" style="background:#fdf802"></div> High (25-35K)</div>
       <div class="legend-row"><div class="legend-color" style="background:#d40000"></div> Extreme (35K+)</div>
@@ -532,10 +543,12 @@ function updateWarningsDisplay() {
     const severity = props.severity || '';
     const info = props.information && props.information[0] ? props.information[0] : {};
 
-    const isWinter = event.toLowerCase().includes('winter') || event.toLowerCase().includes('blizzard');
+    const eventLower = event.toLowerCase();
+    const isWinter = eventLower.includes('winter') || eventLower.includes('blizzard');
+    const isFlood = eventLower.includes('flood') && !isWinter;
 
     const item = document.createElement('div');
-    item.className = 'warning-item' + (isWinter ? ' winter' : '');
+    item.className = 'warning-item' + (isWinter ? ' winter' : '') + (isFlood ? ' flood' : '');
     item.innerHTML = `
       <div class="w-type">${event}</div>
       <div class="w-county">${county}, OH</div>
